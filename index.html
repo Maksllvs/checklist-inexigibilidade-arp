@@ -250,6 +250,11 @@
         .history-pend.history-ok{color:#15803d}
         .history-item-open{border-color:var(--primary);box-shadow:0 0 0 2px rgba(5,113,238,.12)}
         .filter-chip[data-filter="Lixeira"]{margin-left:auto}
+        .auth-bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:2px 0 10px}
+        .auth-user{font-size:.76rem;font-weight:750;color:var(--text);flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+        .auth-btn-in{background:linear-gradient(135deg,#0571ee,#05abff);color:#fff;padding:9px 14px;font-size:.8rem;width:100%}
+        .auth-btn-out{background:#f1f5f9;color:#475569;padding:5px 10px;font-size:.72rem}
+        .auth-msg{flex-basis:100%;font-size:.74rem;font-weight:700;color:#b91c1c;background:#fef2f2;border:1px solid #fecaca;border-radius:8px;padding:7px 9px}
     </style>
 </head>
 <body>
@@ -353,6 +358,7 @@
                 <h2 style="margin:0">Processos Salvos</h2>
                 <span class="cloud-status connecting" id="cloud-status-badge">⏳ Conectando...</span>
             </div>
+            <div id="auth-bar" class="auth-bar"></div>
             <input type="text" id="history-search" class="search-box" placeholder="🔍 Pesquisar protocolo, secretaria ou título..." oninput="renderHistory()">
             <div class="status-filters" id="status-filters">
                 <button type="button" class="filter-chip active" data-filter="Todos" onclick="setStatusFilter('Todos', this)">Todos</button>
@@ -500,12 +506,15 @@
         </div>
     </div>
 
-    <!-- Script de Sincronização e Atualização em Tempo Real -->
+    <!-- Script de Login, Sincronização e Atualização em Tempo Real -->
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
         import {
             getFirestore, collection, doc, setDoc, updateDoc, deleteDoc, onSnapshot, query, orderBy
         } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+        import {
+            getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged
+        } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 
         const firebaseConfig = {
             apiKey: "AIzaSyCAPYyVcSPwI30-VWHDKQkJJikvb2k5SJQ",
@@ -520,52 +529,137 @@
         const db = getFirestore(app);
         const processosRef = collection(db, "processos_checklist");
 
+        const auth = getAuth(app);
+        const provider = new GoogleAuthProvider();
+        provider.setCustomParameters({ prompt: 'select_account' });
+
         window.cloudHistory = [];
+        let unsubscribeSnapshot = null;
         let isInitialLoad = true;
 
-        const q = query(processosRef, orderBy("createdAt", "desc"));
-        onSnapshot(q, (snapshot) => {
-            window.cloudHistory = snapshot.docs.map(d => ({ id: d.id, ...d.data() }));
-
+        function setBadge(cls, text) {
             const badge = document.getElementById('cloud-status-badge');
-            if (badge) {
-                badge.className = 'cloud-status';
-                badge.textContent = '☁️ Sincronizado';
-            }
-            if (typeof window.renderHistory === 'function') window.renderHistory();
+            if (!badge) return;
+            badge.className = `cloud-status ${cls}`.trim();
+            badge.textContent = text;
+        }
 
-            if (isInitialLoad) {
-                isInitialLoad = false;
-                return;
+        function renderAuthBar(user, message) {
+            const bar = document.getElementById('auth-bar');
+            if (!bar) return;
+            bar.innerHTML = '';
+            if (user) {
+                const who = document.createElement('span');
+                who.className = 'auth-user';
+                who.textContent = `👤 ${user.email || user.displayName || 'Usuário conectado'}`;
+                const outBtn = document.createElement('button');
+                outBtn.type = 'button';
+                outBtn.className = 'auth-btn-out';
+                outBtn.textContent = 'Sair';
+                outBtn.onclick = () => {
+                    if (confirm('Sair da conta? Alterações não salvas no formulário serão perdidas ao recarregar.')) signOut(auth);
+                };
+                bar.appendChild(who);
+                bar.appendChild(outBtn);
+            } else {
+                const inBtn = document.createElement('button');
+                inBtn.type = 'button';
+                inBtn.className = 'auth-btn-in';
+                inBtn.textContent = '🔐 Entrar com Google';
+                inBtn.onclick = async () => {
+                    try {
+                        await signInWithPopup(auth, provider);
+                    } catch (e) {
+                        console.error(e);
+                        if (e && e.code === 'auth/unauthorized-domain') {
+                            alert('Este endereço não está autorizado no Firebase.\n\nNo console do Firebase: Authentication → Settings → Authorized domains → adicione o domínio onde a página está publicada.');
+                        } else if (e && (e.code === 'auth/popup-closed-by-user' || e.code === 'auth/cancelled-popup-request')) {
+                            // usuário fechou a janela de login
+                        } else if (e && e.code === 'auth/popup-blocked') {
+                            alert('O navegador bloqueou a janela de login. Permita pop-ups para este site e tente novamente.');
+                        } else {
+                            alert('Não foi possível entrar: ' + (e && e.message ? e.message : e));
+                        }
+                    }
+                };
+                bar.appendChild(inBtn);
             }
+            if (message) {
+                const msg = document.createElement('div');
+                msg.className = 'auth-msg';
+                msg.textContent = message;
+                bar.appendChild(msg);
+            }
+        }
 
-            // Processos novos de outros usuários apenas aparecem na lista (sem interromper).
-            // Se o processo ABERTO na tela for alterado ou excluído por outra pessoa, avisa.
-            snapshot.docChanges().forEach(change => {
-                if (change.doc.metadata.hasPendingWrites) return;
-                if (change.type !== 'modified' && change.type !== 'removed') return;
-                if (typeof window.handleRemoteChange === 'function') {
-                    window.handleRemoteChange(change.type, { id: change.doc.id, ...change.doc.data() });
+        function startSync() {
+            isInitialLoad = true;
+            setBadge('connecting', '⏳ Conectando...');
+            const q = query(processosRef, orderBy("createdAt", "desc"));
+            unsubscribeSnapshot = onSnapshot(q, (snapshot) => {
+                window.cloudHistory = snapshot.docs.map(d => ({ id: d.id, ...d.data() }));
+                setBadge('', '☁️ Sincronizado');
+                if (typeof window.renderHistory === 'function') window.renderHistory();
+
+                if (isInitialLoad) {
+                    isInitialLoad = false;
+                    return;
+                }
+                // Processos novos de outros usuários apenas aparecem na lista (sem interromper).
+                // Se o processo ABERTO na tela for alterado ou excluído por outra pessoa, avisa.
+                snapshot.docChanges().forEach(change => {
+                    if (change.doc.metadata.hasPendingWrites) return;
+                    if (change.type !== 'modified' && change.type !== 'removed') return;
+                    if (typeof window.handleRemoteChange === 'function') {
+                        window.handleRemoteChange(change.type, { id: change.doc.id, ...change.doc.data() });
+                    }
+                });
+            }, (error) => {
+                console.error("Erro ao sincronizar com o banco:", error);
+                if (error && error.code === 'permission-denied') {
+                    setBadge('error', '⛔ Sem permissão');
+                    renderAuthBar(auth.currentUser, `A conta ${auth.currentUser ? auth.currentUser.email : ''} não tem permissão de acesso. Peça ao administrador para incluir este e-mail nas regras do Firestore.`);
+                } else {
+                    setBadge('error', '⚠️ Erro no Banco');
                 }
             });
-        }, (error) => {
-            console.error("Erro ao sincronizar com o banco:", error);
-            const badge = document.getElementById('cloud-status-badge');
-            if (badge) {
-                badge.className = 'cloud-status error';
-                badge.textContent = '⚠️ Erro no Banco';
+        }
+
+        function stopSync() {
+            if (unsubscribeSnapshot) {
+                unsubscribeSnapshot();
+                unsubscribeSnapshot = null;
+            }
+            window.cloudHistory = [];
+            if (typeof window.renderHistory === 'function') window.renderHistory();
+        }
+
+        onAuthStateChanged(auth, (user) => {
+            stopSync();
+            renderAuthBar(user);
+            if (user) {
+                startSync();
+            } else {
+                setBadge('error', '🔒 Faça login');
             }
         });
 
+        function requireLogin() {
+            if (!auth.currentUser) throw new Error('Você não está conectado. Clique em "Entrar com Google" (painel Processos Salvos) e tente novamente.');
+        }
+
         window.cloudSaveRecord = async (record) => {
+            requireLogin();
             await setDoc(doc(db, "processos_checklist", record.id), record);
         };
 
         window.cloudUpdateFields = async (id, fields) => {
+            requireLogin();
             await updateDoc(doc(db, "processos_checklist", id), fields);
         };
 
         window.cloudDeleteRecord = async (id) => {
+            requireLogin();
             await deleteDoc(doc(db, "processos_checklist", id));
         };
     </script>
