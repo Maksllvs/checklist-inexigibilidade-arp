@@ -221,6 +221,35 @@
             .quote-summary-grid{grid-template-columns:1fr}
             .dotacao-input-grid{grid-template-columns:1fr}
         }
+
+        /* --- Novidades: resumo de pendências, aviso de alterações, fundamento, lixeira --- */
+        .pending-summary{display:flex;gap:7px;flex-wrap:wrap;align-items:center;background:#f8fbff;border:1px solid var(--border);border-radius:12px;padding:10px 14px;margin-bottom:6px;font-size:.78rem;font-weight:750;position:sticky;top:0;z-index:5;box-shadow:0 4px 12px rgba(25,50,74,.06)}
+        .ps-chip{padding:4px 10px;border-radius:999px;border:1px solid var(--border);background:#fff;white-space:nowrap}
+        .ps-tem{color:#15803d;border-color:#bbf7d0;background:#f0fdf4}
+        .ps-nao{color:#b91c1c;border-color:#fecaca;background:#fef2f2}
+        .ps-venc{color:#7f1d1d;border-color:#fca5a5;background:#fee2e2}
+        .ps-vazio{color:#475569}
+        .ps-alerta{color:#b45309;border-color:#fde68a;background:#fffbeb}
+        .ps-total{margin-left:auto;color:var(--muted);font-weight:700}
+        .remote-banner{background:#fff7ed;border:1px solid #fdba74;color:#9a3412;border-radius:12px;padding:12px 14px;margin-bottom:16px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:.84rem;font-weight:700}
+        .remote-banner.hidden{display:none}
+        .remote-banner span{flex:1 1 280px}
+        .remote-banner button{padding:7px 11px;font-size:.75rem}
+        .banner-btn-primary{background:#ea580c;color:#fff}
+        .banner-btn{background:#fff;color:#9a3412;border:1px solid #fdba74}
+        .fundamento-box{background:#f5f3ff;border:1px solid #ddd6fe;border-radius:12px;padding:12px 14px;margin-top:16px;display:flex;flex-direction:column;gap:6px}
+        .fundamento-box label{font-size:.8rem;font-weight:800;color:#5b21b6}
+        .fundamento-box small{font-size:.72rem;color:var(--muted)}
+        .fundamento-select{padding:9px 11px;border:1px solid #c4b5fd;border-radius:8px;font-size:.88rem;font-weight:700;font-family:inherit;color:var(--text);background:#fff;max-width:560px}
+        .date-wrap{display:flex;flex-direction:column;gap:2px;cursor:text}
+        .date-wrap span{font-size:.64rem;font-weight:800;color:var(--muted);text-transform:uppercase;letter-spacing:.03em}
+        .btn-dup{background:#eef2ff;color:#3730a3}
+        .btn-restore{background:#dcfce7;color:#15803d}
+        .status-excluido{background:#fee2e2;color:#7f1d1d}
+        .history-pend{display:inline-block;margin-left:6px;font-size:.7rem;font-weight:800;color:#b45309}
+        .history-pend.history-ok{color:#15803d}
+        .history-item-open{border-color:var(--primary);box-shadow:0 0 0 2px rgba(5,113,238,.12)}
+        .filter-chip[data-filter="Lixeira"]{margin-left:auto}
     </style>
 </head>
 <body>
@@ -243,12 +272,13 @@
             <button class="sel-btn" id="btn-inex_loc_pj" onclick="switchChecklist('inex_loc_pj')">Inexigibilidade - Locação Imóvel (PJ)</button>
             <button class="sel-btn" id="btn-inex_loc_pf" onclick="switchChecklist('inex_loc_pf')">Inexigibilidade - Locação Imóvel (PF)</button>
             <button class="sel-btn" id="btn-adesao" onclick="switchChecklist('adesao')">Adesão à Ata de Registro de Preços (ARP)</button>
-            <button class="sel-btn" id="btn-participacao_rp" onclick="switchChecklist('participacao_rp')">Participação em Registro de Preço</button>
+            <button class="sel-btn" id="btn-participacao_rp" onclick="switchChecklist('participacao_rp')">Participação em Registro de Preço (IRP)</button>
         </div>
     </div>
 
     <div class="layout">
         <div class="app-container">
+            <div id="remote-banner" class="remote-banner hidden"></div>
             <input type="text" id="doc-title" class="title-input" value="Check List - Inexigibilidade de Licitação (Pessoa Jurídica)">
             
             <div class="protocolo-container">
@@ -283,6 +313,7 @@
                 </div>
             </div>
 
+            <div id="pending-summary" class="pending-summary"></div>
             <div id="form-content"></div>
 
             <div class="obs-aviso" id="obs-aviso-box">
@@ -330,6 +361,7 @@
                 <button type="button" class="filter-chip" data-filter="Fracassada" onclick="setStatusFilter('Fracassada', this)">Fracassada</button>
                 <button type="button" class="filter-chip" data-filter="Suspensa" onclick="setStatusFilter('Suspensa', this)">Suspensa</button>
                 <button type="button" class="filter-chip" data-filter="Cancelada" onclick="setStatusFilter('Cancelada', this)">Cancelada</button>
+                <button type="button" class="filter-chip" data-filter="Lixeira" onclick="setStatusFilter('Lixeira', this)">🗑️ Lixeira</button>
             </div>
             <ul class="history-list" id="history-list"></ul>
         </div>
@@ -439,7 +471,7 @@
             <p id="doc-val-modal-subtitle" style="font-size:0.8rem;color:var(--muted);margin-top:-8px;margin-bottom:14px;line-height:1.4;"></p>
 
             <div class="modal-field">
-                <label for="doc-val-start">Data de Emissão / Assinatura / Início *</label>
+                <label for="doc-val-start" id="doc-val-start-label">Data de Emissão / Assinatura / Início *</label>
                 <input type="text" id="doc-val-start" placeholder="dd/mm/aaaa" maxlength="10" inputmode="numeric" oninput="maskDateInput(this); updateDocValidityPreview();" onblur="completeDateYear(this); updateDocValidityPreview();">
             </div>
 
@@ -452,8 +484,8 @@
             </div>
 
             <div class="modal-field" id="doc-val-custom-end-field" style="display:none;">
-                <label for="doc-val-custom-end">Ou informe Data Final Específica (Opcional)</label>
-                <input type="text" id="doc-val-custom-end" placeholder="dd/mm/aaaa (deixe vazio para 12 meses automáticos)" maxlength="10" inputmode="numeric" oninput="maskDateInput(this); updateDocValidityPreview();" onblur="completeDateYear(this); updateDocValidityPreview();">
+                <label for="doc-val-custom-end" id="doc-val-custom-end-label">Ou informe Data Final Específica (Opcional)</label>
+                <input type="text" id="doc-val-custom-end" placeholder="dd/mm/aaaa (deixe vazio para cálculo automático)" maxlength="10" inputmode="numeric" oninput="maskDateInput(this); updateDocValidityPreview();" onblur="completeDateYear(this); updateDocValidityPreview();">
             </div>
 
             <div id="doc-val-preview" class="calc-preview-box">
@@ -471,8 +503,8 @@
     <!-- Script de Sincronização e Atualização em Tempo Real -->
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-        import { 
-            getFirestore, collection, doc, setDoc, updateDoc, deleteDoc, onSnapshot, query, orderBy 
+        import {
+            getFirestore, collection, doc, setDoc, updateDoc, deleteDoc, onSnapshot, query, orderBy
         } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
         const firebaseConfig = {
@@ -490,64 +522,32 @@
 
         window.cloudHistory = [];
         let isInitialLoad = true;
-        let isHandlingRemoteUpdate = false;
-        let isSavingSilently = false;
 
         const q = query(processosRef, orderBy("createdAt", "desc"));
         onSnapshot(q, (snapshot) => {
-            const newHistory = snapshot.docs.map(d => ({
-                id: d.id,
-                ...d.data()
-            }));
-
-            window.cloudHistory = newHistory;
+            window.cloudHistory = snapshot.docs.map(d => ({ id: d.id, ...d.data() }));
 
             const badge = document.getElementById('cloud-status-badge');
             if (badge) {
                 badge.className = 'cloud-status';
                 badge.textContent = '☁️ Sincronizado';
             }
-            if (typeof window.renderHistory === 'function') {
-                window.renderHistory();
-            }
+            if (typeof window.renderHistory === 'function') window.renderHistory();
 
             if (isInitialLoad) {
                 isInitialLoad = false;
                 return;
             }
 
-            if (isHandlingRemoteUpdate || isSavingSilently) {
-                return;
-            }
-
-            const remoteAddedDocs = snapshot.docChanges().filter(
-                change => change.type === "added" && !change.doc.metadata.hasPendingWrites
-            );
-
-            if (remoteAddedDocs.length > 0) {
-                isHandlingRemoteUpdate = true;
-                setTimeout(async () => {
-                    try {
-                        const shouldSaveAndReload = confirm(
-                            "🔄 Um novo processo foi adicionado no sistema por outro usuário!\n\nDeseja salvar o seu progresso atual e reiniciar a página para carregar as modificações?"
-                        );
-
-                        if (shouldSaveAndReload) {
-                            if (typeof window.saveDataSilently === 'function') {
-                                isSavingSilently = true;
-                                try {
-                                    await window.saveDataSilently();
-                                } finally {
-                                    isSavingSilently = false;
-                                }
-                            }
-                            window.location.reload();
-                        }
-                    } finally {
-                        isHandlingRemoteUpdate = false;
-                    }
-                }, 50);
-            }
+            // Processos novos de outros usuários apenas aparecem na lista (sem interromper).
+            // Se o processo ABERTO na tela for alterado ou excluído por outra pessoa, avisa.
+            snapshot.docChanges().forEach(change => {
+                if (change.doc.metadata.hasPendingWrites) return;
+                if (change.type !== 'modified' && change.type !== 'removed') return;
+                if (typeof window.handleRemoteChange === 'function') {
+                    window.handleRemoteChange(change.type, { id: change.doc.id, ...change.doc.data() });
+                }
+            });
         }, (error) => {
             console.error("Erro ao sincronizar com o banco:", error);
             const badge = document.getElementById('cloud-status-badge');
@@ -558,539 +558,449 @@
         });
 
         window.cloudSaveRecord = async (record) => {
-            isSavingSilently = true;
-            try {
-                await setDoc(doc(db, "processos_checklist", record.id), record);
-            } finally {
-                setTimeout(() => { isSavingSilently = false; }, 300);
-            }
+            await setDoc(doc(db, "processos_checklist", record.id), record);
         };
 
-        window.cloudUpdateStatus = async (id, newStatus) => {
-            isSavingSilently = true;
-            try {
-                await updateDoc(doc(db, "processos_checklist", id), { status: newStatus });
-            } finally {
-                setTimeout(() => { isSavingSilently = false; }, 300);
-            }
+        window.cloudUpdateFields = async (id, fields) => {
+            await updateDoc(doc(db, "processos_checklist", id), fields);
         };
 
         window.cloudDeleteRecord = async (id) => {
-            isSavingSilently = true;
-            try {
-                await deleteDoc(doc(db, "processos_checklist", id));
-            } finally {
-                setTimeout(() => { isSavingSilently = false; }, 300);
-            }
+            await deleteDoc(doc(db, "processos_checklist", id));
         };
     </script>
 
     <script>
-        const checklistsConfig = {
+        // =====================================================================
+        // CATÁLOGO DE ITENS
+        // Cada item tem um CÓDIGO FIXO (a chave abaixo). As respostas são salvas
+        // por esse código, então é seguro reordenar, incluir ou remover itens
+        // das listas sem embaralhar os processos já salvos.
+        // NUNCA altere o código de um item que já está em uso.
+        // =====================================================================
+        const ITEM_CATALOG = {
+            // --- Planejamento ---
+            oficio: { text: "Ofício assinado pelo secretário;" },
+            etp: { text: "Estudo técnico preliminar – ETP;" },
+            pca: { text: "Comprovação de inclusão no PCA (publicação);" },
+            mapa_risco: { text: "Mapa de risco;" },
+            tr: { text: "Termo de referência;" },
+            dotacao: { text: "Classificação orçamentária autorizada pela equipe econômica;", hasDotacaoAction: true },
+
+            // --- Justificativas ---
+            just_necessidade: { text: "Justificativa da necessidade da aquisição/serviço;" },
+            just_fornecedor: { text: "Justificativa da escolha do fornecedor;" },
+            just_preco: { text: "Justificativa do preço;" },
+            just_vantajosidade: { text: "Justificativa da vantajosidade;" },
+            decl_sem_ata: { text: "Declaração de que não possui ata/contrato ou processos em andamento;" },
+            decl_sancoes: { text: "Declaração de sanções administrativas;" },
+            rel_agiliblue: { text: "Relatório de “Sanções a Fornecedor” do sistema AgiliBlue;" },
+            cert_inexist: { text: "Certificação da inexistência de imóveis públicos vagos e disponíveis que atendam ao objeto (art. 74, §5º, II);" },
+            just_singularidade: { text: "Justificativas que demonstrem a singularidade do imóvel a ser locado e que evidenciem vantagem para a Administração (art. 74, §5º, III);" },
+
+            // --- Orçamentos / preço ---
+            orcamento: { text: "Orçamento válido (contendo todos os itens solicitados);", hasQuoteAction: true },
+            orc_solicitacao: { text: "Comprovação de solicitação de orçamento via e-mail ou ofício;" },
+            formacao_preco: { text: "Formação do preço estimado (método, fontes, responsável, balizamento, orçamentos);" },
+            preco_publico: { text: "Verificar se tem preço público, caso não tiver anexar justificativa da ausência;" },
+            preco_local: { text: "Verificar se tem preço local, caso não tiver anexar justificativa da ausência;" },
+            pesquisa_preco: { text: "Pesquisa de mercado / estimativa de preço da demanda do Município (orçamentos válidos contendo todos os itens solicitados);", hasQuoteAction: true },
+
+            // --- Habilitação ---
+            contrato_social: { text: "Cópia do contrato social e a última alteração (se houver);", noDate: true },
+            docs_socios: { text: "Cópia dos documentos pessoais dos sócios (RG e CPF);", noDate: true },
+            docs_pessoais: { text: "Cópia dos documentos pessoais (RG e CPF);", noDate: true },
+            comp_endereco: { text: "Cópia de comprovante de endereço;", noDate: true },
+            alvara: { text: "Alvará em vigência;" },
+            cnd_federal: { text: "Certidão conjunta negativa de débitos federais (Receita Federal);" },
+            cnd_estadual: { text: "Certidão negativa de débitos estaduais (local da empresa);" },
+            cnd_municipal: { text: "Certidão negativa de débitos municipais (local da empresa);" },
+            crf_fgts: { text: "Certidão negativa de débitos FGTS;" },
+            cndt: { text: "Certidão negativa de débitos trabalhistas;" },
+            decl_impeditivos: { text: "Declaração de que não possui fatos impeditivos à licitação;", noDate: true },
+            cartao_cnpj: { text: "Cartão CNPJ;", noDate: true },
+            decl_menor: { text: "Declaração de que não emprega menor;", noDate: true },
+            ceis: { text: "Certidão negativa do CEIS;" },
+            tce: { text: "Certidão negativa do TCE (local da empresa);" },
+            tcu: { text: "Certidão negativa do TCU (licitantes inidôneos);" },
+
+            // --- Específicos de inexigibilidade (filtrados pelo fundamento do art. 74) ---
+            decl_exclusividade: { text: "Comprovação de exclusividade: atestado de exclusividade, contrato de exclusividade, declaração do fabricante ou outro documento idôneo (art. 74, §1º — vedada a preferência por marca);", noDate: true, fund: ['I'] },
+            artista_empresario: { text: "Contrato, declaração, carta ou outro documento que ateste a exclusividade permanente e contínua do empresário (não serve representação restrita a evento ou local específico — art. 74, §2º);", noDate: true, fund: ['II'] },
+            artista_consagracao: { text: "Comprovação da consagração do artista pela crítica especializada ou pela opinião pública (art. 74, II);", noDate: true, fund: ['II'] },
+            atestado_capacidade: { text: "Atestado de capacidade técnica;", noDate: true },
+            notoria: { text: "Comprovação de notória especialização (art. 74, §3º);", noDate: true, fund: ['III'] },
+            nf_empenho: {
+                text: "Nota de empenho/nota fiscal emitida a outros contratantes (justificativa de valores — até 1 ano anterior, art. 23, §4º);",
+                noDate: true,
+                validityRule: {
+                    type: 'years', years: 1, allowCustomEnd: true,
+                    label: 'Nota de Empenho / Nota Fiscal (12 meses)',
+                    startLabel: 'Data de emissão da nota *',
+                    description: 'Validade padrão de 12 meses (1 ano) a partir da emissão, ou informe uma data final específica.'
+                }
+            },
+
+            // --- Imóvel (locação) ---
+            matricula: {
+                text: "Matrícula atualizada do imóvel;",
+                validityRule: { type: 'days', days: 30, label: 'Matrícula do Imóvel (30 dias)', startLabel: 'Data de emissão da certidão *', description: 'A certidão de matrícula do imóvel possui validade de 30 dias corridos a partir da emissão.' }
+            },
+            onus_reais: {
+                text: "Certidão de ônus reais do imóvel;",
+                validityRule: { type: 'days', days: 30, label: 'Certidão de Ônus Reais (30 dias)', startLabel: 'Data de emissão da certidão *', description: 'A certidão de ônus reais possui validade de 30 dias corridos a partir da emissão.' }
+            },
+            bci: { text: "BCI;", noDate: true },
+            iptu: { text: "Certidão negativa de débitos de IPTU do imóvel;" },
+            laudo_avaliacao: { text: "Laudo de avaliação prévia do imóvel: valor, estado de conservação, custos de adaptações e prazo de amortização dos investimentos (art. 74, §5º, I);", noDate: true },
+            habite_se: { text: "Habite-se do imóvel;", noDate: true },
+            avcb: { text: "Certificado/alvará do Corpo de Bombeiros do imóvel;" },
+            acessibilidade: { text: "Laudo/declaração de acessibilidade do imóvel (quando exigido para o uso pretendido);", noDate: true },
+            procuracao: { text: "Procuração do representante ou contrato com a imobiliária (quando o locador for representado);", noDate: true },
+
+            // --- Adesão / Registro de preços ---
+            arp: {
+                text: "Ata de registro de preços objeto da adesão (cópia da original assinada);",
+                validityRule: {
+                    type: 'arp', allowCustomEnd: true,
+                    label: 'Vigência da Ata de Registro de Preços (ARP)',
+                    startLabel: 'Início da vigência da ata *',
+                    description: 'Vigência de 1 ano, prorrogável por igual período se comprovado o preço vantajoso (art. 84). No âmbito federal, conta do 1º dia útil seguinte à divulgação no PNCP. Se a ata indicar a data final, informe-a no campo opcional.'
+                }
+            },
+            anuencia: {
+                text: "Manifestação/anuência do órgão gerenciador da ata;",
+                validityRule: {
+                    type: 'days', days: 90, capBy: 'arp',
+                    label: 'Anuência do Órgão Gerenciador (90 dias)',
+                    startLabel: 'Data da anuência *',
+                    description: 'Após a anuência, a contratação deve ser efetivada em até 90 dias, sem ultrapassar a vigência da ata. Se a vigência da ata estiver informada, vale a data que ocorrer primeiro.'
+                }
+            },
+            oficio_gerenciador: { text: "Ofício do órgão ou secretaria interessada para o órgão gerenciador da ata;" },
+            limites_adesao: { text: "Verificação dos limites de adesão: até 50% dos quantitativos de cada item por órgão aderente e total das adesões até o dobro do registrado (art. 86, §§4º e 5º);" },
+            tce_aplic: { text: "Comprovante de comunicação ao TCE-MT (autorização para adesão a ARP – APLIC – emitido pelo órgão gerenciador);", customOptions: ['Tem', 'Não tem', 'Fora do estado'] },
+            proposta: { text: "Proposta da empresa fornecedora (endereçada ao Município);" },
+            aceite: { text: "Aceite da empresa fornecedora;" },
+            oficio_fornecedor: { text: "Ofício do órgão ou secretaria interessada para a empresa fornecedora;" },
+            copia_edital: { text: "Cópia do edital e anexos, TR, aviso, ata de sessão, resultado, adjudicação e homologação;" },
+            pncp_arp: { text: "Cópia das publicações da ARP no PNCP;" },
+
+            // --- Participação (IRP) ---
+            estimativa_demanda: { text: "Estimativa de quantidades (demanda) do Município, com memória de cálculo;" },
+            oficio_irp: { text: "Ofício de manifestação de interesse na Intenção de Registro de Preço (IRP) ao órgão gerenciador (prefeitura, governo do estado, governo federal, exército e afins), dentro do prazo da IRP, com itens e quantitativos;" },
+            confirmacao_irp: { text: "Confirmação do órgão gerenciador da inclusão do Município como participante (itens e quantitativos aceitos);" },
+            quantitativos_ata: { text: "Conferência dos itens e quantitativos registrados para o Município na ata;" },
+            oficio_convocacao: { text: "Ofício da secretaria ao fornecedor registrado (convocação para assinatura do contrato / emissão da ordem);" },
+
+            // --- Anexos, fluxo e fase final ---
+            minuta: { text: "Minuta do contrato;" },
+            fluxo: { text: "Fluxo da modalidade (verificar se o item tem cadastro, fazer a lista no sistema informando seus itens e quantidades, informar a dotação e realizar o banco de preço - balizar pelo menor valor)." },
+            autorizacao: { text: "Autorização do Gestor;" },
+            parecer: { text: "Parecer Jurídico;" },
+            atend_parecer: { text: "Atendimento do Parecer Jurídico;" },
+            ratificacao: { text: "Termo de ratificação;" },
+            publicacao_inex: { text: "Publicação do ato que autoriza a contratação direta ou do extrato do contrato no PNCP e no sítio oficial (art. 72, parágrafo único);" },
+            publicacao_contrato: { text: "Publicação do extrato do contrato no PNCP;" }
+        };
+
+        // Fundamentos de inexigibilidade (art. 74). Itens com "fund" só aparecem no fundamento correspondente.
+        const FUNDAMENTOS = [
+            { v: '', l: 'Não definido (mostrar todos os itens)' },
+            { v: 'I', l: 'Art. 74, I — Fornecedor / representante comercial exclusivo' },
+            { v: 'II', l: 'Art. 74, II — Profissional do setor artístico' },
+            { v: 'III', l: 'Art. 74, III — Serviço técnico especializado (notória especialização)' },
+            { v: 'outro', l: 'Outro fundamento' }
+        ];
+
+        // --- Blocos reutilizados (uma única fonte para todas as listas) ---
+        const PF_LOCAL = {
+            cnd_estadual: "Certidão negativa de débitos estaduais (local da residência da pessoa);",
+            cnd_municipal: "Certidão negativa de débitos municipais (local da residência da pessoa);",
+            tce: "Certidão negativa do TCE (local da residência da pessoa);"
+        };
+        const HAB_PJ_BASE = ['contrato_social', 'docs_socios', 'alvara', 'cnd_federal', 'cnd_estadual', 'cnd_municipal', 'crf_fgts', 'cndt', 'decl_impeditivos', 'cartao_cnpj', 'decl_menor'];
+        const CERTIDOES_PJ = ['ceis', 'tce', 'tcu'];
+        const HAB_PF_BASE = ['docs_pessoais', 'comp_endereco', 'cnd_federal', { id: 'cnd_estadual', text: PF_LOCAL.cnd_estadual }, { id: 'cnd_municipal', text: PF_LOCAL.cnd_municipal }, 'cndt', 'decl_impeditivos', 'decl_menor'];
+        const CERTIDOES_PF = ['ceis', { id: 'tce', text: PF_LOCAL.tce }, 'tcu'];
+        const PLANEJAMENTO = ['oficio', 'etp', 'pca', 'mapa_risco', 'tr', 'dotacao'];
+        const JUSTIFICATIVAS_INEX = ['just_necessidade', 'just_fornecedor', 'just_preco', 'just_vantajosidade', 'decl_sem_ata', 'decl_sancoes', 'rel_agiliblue'];
+        const SEC_FINAL_INEX = { section: "Superintendência de Compras e Licitação", allowDate: false, items: ['autorizacao', 'parecer', 'atend_parecer', 'ratificacao', 'publicacao_inex'] };
+        const SEC_FINAL_RP = { section: "Superintendência de Compras e Licitação", allowDate: false, items: ['autorizacao', 'parecer', 'atend_parecer', 'publicacao_contrato'] };
+        const OFICIO_DEMANDANTE = { id: 'oficio', text: "Ofício da secretaria demandante;" };
+        const CONTRATO_SOCIAL_ESTATUTO = { id: 'contrato_social', text: "Cópia do contrato social ou estatuto e a última alteração (se houver);" };
+        const LOC_JUSTIFICATIVAS = [
+            { id: 'just_necessidade', text: "Justificativa da necessidade da locação;" },
+            { id: 'just_fornecedor', text: "Justificativa da escolha do imóvel/locador;" },
+            'just_preco', 'just_vantajosidade', 'cert_inexist', 'just_singularidade', 'decl_sancoes', 'rel_agiliblue'
+        ];
+        const LOC_IMOVEL = ['matricula', 'onus_reais', 'bci', 'iptu', 'laudo_avaliacao', 'habite_se', 'avcb', 'acessibilidade', 'procuracao'];
+        const LOC_PESQUISA = [
+            { id: 'orcamento', text: "Pesquisa de valores de locação de imóveis semelhantes na região (quando houver);" },
+            { id: 'orc_solicitacao', text: "Comprovação de consulta a imobiliárias/proprietários via e-mail ou ofício (quando houver);" }
+        ];
+        const LOC_FLUXO = { id: 'fluxo', text: "Fluxo da modalidade (verificar se o item tem cadastro, fazer a lista no sistema informando itens e quantidades e informar a dotação)." };
+
+        const RAW_CHECKLISTS = {
             inex_pj: {
                 title: "Check List - Inexigibilidade de Licitação (Pessoa Jurídica)",
+                hasFundamento: true,
                 sections: [
-                    {
-                        section: "Ofício e Planejamento",
-                        allowDate: false,
-                        items: [
-                            { text: "Ofício assinado pelo secretário;" },
-                            { text: "Estudo técnico preliminar – ETP;" },
-                            { text: "Comprovação de Inclusão no PCA (Publicação);" },
-                            { text: "Mapa de risco;" },
-                            { text: "Termo de referência;" },
-                            { text: "Classificação orçamentaria autorizado pela equipe econômica;", hasDotacaoAction: true }
-                        ]
-                    },
-                    {
-                        section: "Justificativas",
-                        allowDate: false,
-                        items: [
-                            { text: "Justificativa da necessidade da aquisição/serviço;" },
-                            { text: "Justificativa da escolha do fornecedor;" },
-                            { text: "Justificativa do preço;" },
-                            { text: "Justificativa da vantajosidade;" },
-                            { text: "Declaração de que não possui ata/contrato ou processos em andamento;" },
-                            { text: "Declaração de sanções administrativas;" },
-                            { text: "Relatório de “Sanções a Fornecedor” do sistema AgiliBlue;" }
-                        ]
-                    },
-                    {
-                        section: "Orçamentos",
-                        isBudgetSection: true,
-                        allowDate: false,
-                        items: [
-                            { text: "Orçamento válido (contendo todos itens solicitados);", hasQuoteAction: true },
-                            { text: "Comprovação de solicitação de orçamento via e-mail ou ofício;" }
-                        ]
-                    },
-                    {
-                        section: "Documentações para Pessoa Jurídica",
-                        hasCompanyFields: true,
-                        allowDate: true,
-                        items: [
-                            { text: "Cópia do contrato social e a última alteração (se houver);", noDate: true },
-                            { text: "Cópia dos documentos pessoais dos sócios (rg e cpf);", noDate: true },
-                            { text: "Alvará em vigência;" },
-                            { text: "Certidão conjunta negativa de débitos federais (receita federal);" },
-                            { text: "Certidão negativa de débitos estaduais (local da empresa);" },
-                            { text: "Certidão negativa de débitos municipais (local da empresa);" },
-                            { text: "Certidão negativa de débitos fgts;" },
-                            { text: "Certidão negativa de débitos trabalhistas;" },
-                            { text: "Declaração de que não possui fatos impeditivos à licitação;", noDate: true },
-                            { text: "Cartão cnpj;", noDate: true },
-                            { text: "Declaração de que não emprega menor;", noDate: true },
-                            { text: "Declaração de exclusividade (atestada por órgão ou empresa diferente da contratada);", noDate: true },
-                            { text: "Atestado de Capacidade Técnica;", noDate: true },
-                            { text: "Notória especialização;", noDate: true },
-                            {
-                                text: "Nota de empenho/nota fiscal (justificativa de valores);",
-                                noDate: true,
-                                validityRule: {
-                                    type: 'years',
-                                    years: 1,
-                                    allowCustomEnd: true,
-                                    label: 'Nota de Empenho / Nota Fiscal (12 meses)',
-                                    description: 'Validade padrão de 12 meses (1 ano) a partir da emissão, ou informe uma data final específica.'
-                                }
-                            },
-                            { text: "Certidão negativa do ceis;" },
-                            { text: "Certidão negativa do tce (local da empresa);" },
-                            { text: "Certidão negativa do tcu (licitantes inidôneos);" }
-                        ]
-                    },
-                    {
-                        section: "Anexos e Fluxo",
-                        allowDate: false,
-                        items: [
-                            { text: "Minuta do contrato;" },
-                            { text: "Fluxo da modalidade (verificar se o item tem cadastro, fazer a lista no sistema informando seus itens e quantidades, informar a dotação e realizar o banco de preço - balizar pelo menor valor)." }
-                        ]
-                    }
+                    { section: "Ofício e Planejamento", allowDate: false, items: PLANEJAMENTO },
+                    { section: "Justificativas", allowDate: false, items: JUSTIFICATIVAS_INEX },
+                    { section: "Orçamentos", isBudgetSection: true, allowDate: false, items: ['orcamento', 'orc_solicitacao'] },
+                    { section: "Documentações para Pessoa Jurídica", hasCompanyFields: true, allowDate: true,
+                      items: [...HAB_PJ_BASE, 'decl_exclusividade', 'artista_empresario', 'artista_consagracao', 'atestado_capacidade', 'notoria', 'nf_empenho', ...CERTIDOES_PJ] },
+                    { section: "Anexos e Fluxo", allowDate: false, items: ['minuta', 'fluxo'] },
+                    SEC_FINAL_INEX
                 ]
             },
             inex_pf: {
                 title: "Check List - Inexigibilidade de Licitação (Pessoa Física)",
+                hasFundamento: true,
                 sections: [
-                    {
-                        section: "Ofício e Planejamento",
-                        allowDate: false,
-                        items: [
-                            { text: "Ofício assinado pelo secretário;" },
-                            { text: "Estudo técnico preliminar – ETP;" },
-                            { text: "Comprovação de Inclusão no PCA (Publicação);" },
-                            { text: "Mapa de risco;" },
-                            { text: "Termo de referência;" },
-                            { text: "Classificação orçamentaria autorizado pela equipe econômica;", hasDotacaoAction: true }
-                        ]
-                    },
-                    {
-                        section: "Justificativas",
-                        allowDate: false,
-                        items: [
-                            { text: "Justificativa da necessidade da aquisição/serviço;" },
-                            { text: "Justificativa da escolha do fornecedor;" },
-                            { text: "Justificativa do preço;" },
-                            { text: "Justificativa da vantajosidade;" },
-                            { text: "Declaração de que não possui ata/contrato ou processos em andamento;" },
-                            { text: "Declaração de sanções administrativas;" },
-                            { text: "Relatório de “Sanções a Fornecedor” do sistema AgiliBlue;" }
-                        ]
-                    },
-                    {
-                        section: "Orçamentos",
-                        isBudgetSection: true,
-                        allowDate: false,
-                        items: [
-                            { text: "Orçamento válido (contendo todos itens solicitados);", hasQuoteAction: true },
-                            { text: "Comprovação de solicitação de orçamento via e-mail ou ofício;" }
-                        ]
-                    },
-                    {
-                        section: "Documentações para Pessoa Física",
-                        allowDate: true,
-                        items: [
-                            { text: "Certidão conjunta negativa de débitos federais (receita federal);" },
-                            { text: "Certidão negativa de débitos estaduais (local da residência da pessoa);" },
-                            { text: "Certidão negativa de débitos municipais (local da residência da pessoa);" },
-                            { text: "Certidão negativa de débitos trabalhistas;" },
-                            { text: "Declaração de que não possui fatos impeditivos à licitação;", noDate: true },
-                            { text: "Declaração de que não emprega menor;", noDate: true },
-                            { text: "Cópia dos documentos pessoais (rg e cpf);", noDate: true },
-                            { text: "Cópia de comprovante de endereço;", noDate: true },
-                            { text: "Comprovação de notória especialização;", noDate: true },
-                            {
-                                text: "Nota de empenho/nota fiscal (justificativa de valores);",
-                                noDate: true,
-                                validityRule: {
-                                    type: 'years',
-                                    years: 1,
-                                    allowCustomEnd: true,
-                                    label: 'Nota de Empenho / Nota Fiscal (12 meses)',
-                                    description: 'Validade padrão de 12 meses (1 ano) a partir da emissão, ou informe uma data final específica.'
-                                }
-                            },
-                            { text: "Certidão negativa do ceis;" },
-                            { text: "Certidão negativa do tce (local da residência da pessoa);" },
-                            { text: "Certidão negativa do tcu (licitantes inidôneos);" },
-                            { text: "Declaração de exclusividade / Carta de exclusividade (quando aplicável);", noDate: true }
-                        ]
-                    },
-                    {
-                        section: "Anexos e Fluxo",
-                        allowDate: false,
-                        items: [
-                            { text: "Minuta do contrato;" },
-                            { text: "Fluxo da modalidade (verificar se o item tem cadastro, fazer a lista no sistema informando seus itens e quantidades, informar a dotação e realizar o banco de preço - balizar pelo menor valor)." }
-                        ]
-                    }
+                    { section: "Ofício e Planejamento", allowDate: false, items: PLANEJAMENTO },
+                    { section: "Justificativas", allowDate: false, items: JUSTIFICATIVAS_INEX },
+                    { section: "Orçamentos", isBudgetSection: true, allowDate: false, items: ['orcamento', 'orc_solicitacao'] },
+                    { section: "Documentações para Pessoa Física", allowDate: true,
+                      items: [...HAB_PF_BASE, 'decl_exclusividade', 'artista_consagracao', 'notoria', 'nf_empenho', ...CERTIDOES_PF] },
+                    { section: "Anexos e Fluxo", allowDate: false, items: ['minuta', 'fluxo'] },
+                    SEC_FINAL_INEX
                 ]
             },
             inex_loc_pj: {
                 title: "Check List - Inexigibilidade Locação de Imóvel (Pessoa Jurídica)",
                 sections: [
-                    {
-                        section: "Ofício e Planejamento",
-                        allowDate: false,
-                        items: [
-                            { text: "Ofício assinado pelo secretário;" },
-                            { text: "Estudo técnico preliminar – ETP;" },
-                            { text: "Comprovação de Inclusão no PCA (Publicação);" },
-                            { text: "Mapa de risco;" },
-                            { text: "Termo de referência;" },
-                            { text: "Classificação orçamentaria autorizado pela equipe econômica;", hasDotacaoAction: true },
-                            {
-                                text: "Matricula do imóvel;",
-                                validityRule: {
-                                    type: 'days',
-                                    days: 30,
-                                    label: 'Matrícula do Imóvel (30 dias)',
-                                    description: 'A certidão de matrícula do imóvel possui validade de 30 dias corridos a partir da emissão.'
-                                }
-                            },
-                            { text: "BCI;" },
-                            { text: "Laudo de avaliação do imóvel;" }
-                        ]
-                    },
-                    {
-                        section: "Justificativas",
-                        allowDate: false,
-                        items: [
-                            { text: "Justificativa da necessidade da aquisição/serviço;" },
-                            { text: "Justificativa da escolha do fornecedor;" },
-                            { text: "Justificativa do preço;" },
-                            { text: "Justificativa da vantajosidade;" },
-                            { text: "Certificação da inexistência de imóveis públicos vagos e disponíveis que atendam ao objeto;" },
-                            { text: "Justificativa que demonstrem a singularidade do imóvel a ser comprado ou locado e que evidenciem vantagem;" },
-                            { text: "Avaliação prévia do bem, do seu estado de conservação;" },
-                            { text: "Declaração de sanções administrativas;" },
-                            { text: "Relatório de “Sanções a Fornecedor” do sistema AgiliBlue;" }
-                        ]
-                    },
-                    {
-                        section: "Orçamentos",
-                        isBudgetSection: true,
-                        allowDate: false,
-                        items: [
-                            { text: "Orçamento válido (contendo todos itens solicitados);", hasQuoteAction: true },
-                            { text: "Comprovação de solicitação de orçamento via e-mail ou oficio;" }
-                        ]
-                    },
-                    {
-                        section: "Documentações para Pessoa Jurídica",
-                        hasCompanyFields: true,
-                        allowDate: true,
-                        items: [
-                            { text: "Cópia do contrato social e a última alteração (se houver);", noDate: true },
-                            { text: "Cópia dos documentos pessoais dos sócios (rg e cpf);", noDate: true },
-                            { text: "Alvará em vigência;" },
-                            { text: "Certidão conjunta negativa de débitos federais (receita federal);" },
-                            { text: "Certidão negativa de débitos estaduais (local da empresa);" },
-                            { text: "Certidão negativa de débitos municipais (local da empresa);" },
-                            { text: "Certidão negativa de débitos fgts;" },
-                            { text: "Certidão negativa de débitos trabalhistas;" },
-                            { text: "Declaração de que não possui fatos impeditivos à licitação;", noDate: true },
-                            { text: "Cartão cnpj;", noDate: true },
-                            { text: "Declaração de que não emprega menor;", noDate: true },
-                            { text: "Certidão negativa do ceis;" },
-                            { text: "Certidão negativa do tce (local da empresa);" },
-                            { text: "Certidão negativa do tcu (licitantes inidôneos);" }
-                        ]
-                    },
-                    {
-                        section: "Anexos e Fluxo",
-                        allowDate: false,
-                        items: [
-                            { text: "Minuta do contrato;" },
-                            { text: "Fluxo da modalidade (verificar se o item tem cadastro, fazer a lista no sistema informando seus itens e quantidades, informar a dotação e realizar o banco de preço - balizar pelo menor valor)." }
-                        ]
-                    }
+                    { section: "Ofício e Planejamento", allowDate: false, items: PLANEJAMENTO },
+                    { section: "Documentação do Imóvel", allowDate: true, items: LOC_IMOVEL },
+                    { section: "Justificativas", allowDate: false, items: LOC_JUSTIFICATIVAS },
+                    { section: "Pesquisa de Valores", isBudgetSection: true, allowDate: false, items: LOC_PESQUISA },
+                    { section: "Documentações para Pessoa Jurídica", hasCompanyFields: true, allowDate: true, items: [...HAB_PJ_BASE, ...CERTIDOES_PJ] },
+                    { section: "Anexos e Fluxo", allowDate: false, items: ['minuta', LOC_FLUXO] },
+                    SEC_FINAL_INEX
                 ]
             },
             inex_loc_pf: {
                 title: "Check List - Inexigibilidade Locação de Imóvel (Pessoa Física)",
                 sections: [
-                    {
-                        section: "Ofício e Planejamento",
-                        allowDate: false,
-                        items: [
-                            { text: "Ofício assinado pelo secretário;" },
-                            { text: "Estudo técnico preliminar – ETP;" },
-                            { text: "Comprovação de Inclusão no PCA (Publicação);" },
-                            { text: "Mapa de risco;" },
-                            { text: "Termo de referência;" },
-                            { text: "Classificação orçamentaria autorizado pela equipe econômica;", hasDotacaoAction: true },
-                            {
-                                text: "Matricula do imóvel;",
-                                validityRule: {
-                                    type: 'days',
-                                    days: 30,
-                                    label: 'Matrícula do Imóvel (30 dias)',
-                                    description: 'A certidão de matrícula do imóvel possui validade de 30 dias corridos a partir da emissão.'
-                                }
-                            },
-                            { text: "BCI;" },
-                            { text: "Laudo de avaliação do imóvel;" }
-                        ]
-                    },
-                    {
-                        section: "Justificativas",
-                        allowDate: false,
-                        items: [
-                            { text: "Justificativa da necessidade da aquisição/serviço;" },
-                            { text: "Justificativa da escolha do fornecedor;" },
-                            { text: "Justificativa do preço;" },
-                            { text: "Justificativa da vantajosidade;" },
-                            { text: "Certificação da inexistência de imóveis públicos vagos e disponíveis que atendam ao objeto;" },
-                            { text: "Justificativa que demonstrem a singularidade do imóvel e que evidenciem vantagem;" },
-                            { text: "Avaliação prévia do bem, do seu estado de conservação;" },
-                            { text: "Declaração de sanções administrativas;" },
-                            { text: "Relatório de “Sanções a Fornecedor” do sistema AgiliBlue;" }
-                        ]
-                    },
-                    {
-                        section: "Orçamentos",
-                        isBudgetSection: true,
-                        allowDate: false,
-                        items: [
-                            { text: "Orçamento válido (contendo todos itens solicitados);", hasQuoteAction: true },
-                            { text: "Comprovação de solicitação de orçamento via e-mail ou oficio;" }
-                        ]
-                    },
-                    {
-                        section: "Documentações para Pessoa Física",
-                        allowDate: true,
-                        items: [
-                            { text: "Cópia dos documentos pessoais (rg e cpf);", noDate: true },
-                            { text: "Cópia de comprovante de endereço;", noDate: true },
-                            { text: "Certidão conjunta negativa de débitos federais (receita federal);" },
-                            { text: "Certidão negativa de débitos estaduais (local da residência da pessoa);" },
-                            { text: "Certidão negativa de débitos municipais (local da residência da pessoa);" },
-                            { text: "Certidão negativa de débitos trabalhistas;" },
-                            { text: "Declaração de que não possui fatos impeditivos à licitação;", noDate: true },
-                            { text: "Declaração de que não emprega menor;", noDate: true },
-                            { text: "Certidão negativa do ceis;" },
-                            { text: "Certidão negativa do tce (local da residência da pessoa);" },
-                            { text: "Certidão negativa do tcu (licitantes inidôneos);" }
-                        ]
-                    },
-                    {
-                        section: "Anexos e Fluxo",
-                        allowDate: false,
-                        items: [
-                            { text: "Minuta do contrato;" },
-                            { text: "Fluxo da modalidade (verificar se o item tem cadastro, fazer a lista no sistema informando seus itens e quantidades, informar a dotação e realizar o banco de preço - balizar pelo menor valor)." }
-                        ]
-                    }
+                    { section: "Ofício e Planejamento", allowDate: false, items: PLANEJAMENTO },
+                    { section: "Documentação do Imóvel", allowDate: true, items: LOC_IMOVEL },
+                    { section: "Justificativas", allowDate: false, items: LOC_JUSTIFICATIVAS },
+                    { section: "Pesquisa de Valores", isBudgetSection: true, allowDate: false, items: LOC_PESQUISA },
+                    { section: "Documentações para Pessoa Física", allowDate: true, items: [...HAB_PF_BASE, ...CERTIDOES_PF] },
+                    { section: "Anexos e Fluxo", allowDate: false, items: ['minuta', LOC_FLUXO] },
+                    SEC_FINAL_INEX
                 ]
             },
             adesao: {
                 title: "Check List - Adesão a Ata de Registro de Preços (ARP)",
                 sections: [
-                    {
-                        section: "Ofício e Planejamento",
-                        allowDate: false,
-                        items: [
-                            { text: "Oficio da secretaria demandante;" },
-                            { text: "Estudo técnico preliminar – ETP;" },
-                            { text: "Comprovação de Inclusão no PCA (Publicação);" },
-                            { text: "Mapa de risco;" },
-                            { text: "Termo de referência;" },
-                            { text: "Classificação orçamentaria autorizado pela equipe econômica;", hasDotacaoAction: true },
-                            { text: "Declaração de que não possui ata/contrato ou processos em andamento;" }
-                        ]
-                    },
-                    {
-                        section: "Justificativas",
-                        allowDate: false,
-                        items: [
-                            { text: "Justificativa da necessidade da aquisição/serviço;" },
-                            { text: "Justificativa da escolha do fornecedor;" },
-                            { text: "Justificativa do preço;" },
-                            { text: "Justificativa da vantajosidade;" }
-                        ]
-                    },
-                    {
-                        section: "Orçamentos e Anexos da Adesão",
-                        isBudgetSection: true,
-                        allowDate: false,
-                        items: [
-                            {
-                                text: "Ata de registro de preços objeto da adesão (cópia da original assinada);",
-                                validityRule: {
-                                    type: 'arp',
-                                    label: 'Vigência da Ata de Registro de Preços (ARP)',
-                                    description: 'Vigência padrão de 12 meses (1 ano) a partir da assinatura/publicação, podendo ser aditivada por mais 1 ano (24 meses).'
-                                }
-                            },
-                            {
-                                text: "Manifestação/anuência do órgão gerenciador da ata;",
-                                validityRule: {
-                                    type: 'days',
-                                    days: 90,
-                                    label: 'Anuência do Órgão Gerenciador (90 dias)',
-                                    description: 'A manifestação/anuência do órgão gerenciador possui validade de 90 dias a partir da emissão.'
-                                }
-                            },
-                            { text: "Ofício do órgão ou secretaria interessada para o órgão gerenciador da ata;" },
-                            { text: "Orçamento válido (contendo todos itens solicitados) / Pesquisa de mercado;", hasQuoteAction: true },
-                            { text: "Formação do preço estimado (método, fontes, responsável, balizamento, orçamentos);" },
-                            { text: "Verificar se tem preço público, caso não tiver anexar justificativa da ausência;" },
-                            { text: "Verificar se tem preço local, caso não tiver anexar justificativa da ausência;" },
-                            { text: "Comprovação de solicitação de orçamento via e-mail ou oficio;" },
-                            {
-                                text: "Comprovante de comunicação ao tce-mt (autorização para adesão a arp – aplic – emitido pelo órgão gerenciador);",
-                                customOptions: ['Tem', 'Não tem', 'Fora do estado']
-                            },
-                            { text: "Proposta da empresa fornecedora (endereçada ao Município);" },
-                            { text: "Aceite da empresa fornecedora;" },
-                            { text: "Ofício do órgão ou secretaria interessada para a empresa fornecedora;" }
-                        ]
-                    },
-                    {
-                        section: "Documentação Jurídico Fiscal",
-                        hasCompanyFields: true,
-                        allowDate: true,
-                        items: [
-                            { text: "Cópia do contrato social ou estatuto e a última alteração (se houver);", noDate: true },
-                            { text: "Cópia dos documentos pessoais dos sócios (rg e cpf);", noDate: true },
-                            { text: "Alvará em vigência;" },
-                            { text: "Certidão conjunta negativa de débitos federais (receita federal);" },
-                            { text: "Certidão negativa de débitos estaduais (local da empresa);" },
-                            { text: "Certidão negativa de débitos municipais (local da empresa);" },
-                            { text: "Certidão negativa de débitos fgts;" },
-                            { text: "Certidão negativa de débitos trabalhistas;" },
-                            { text: "Declaração de que não possui fatos impeditivos à licitação;", noDate: true },
-                            { text: "Cartão cnpj;", noDate: true },
-                            { text: "Declaração de que não emprega menor;", noDate: true },
-                            { text: "Certidão negativa do ceis;" },
-                            { text: "Certidão negativa do tce (local da empresa);" },
-                            { text: "Certidão negativa do tcu (licitantes inidôneos);" }
-                        ]
-                    },
-                    {
-                        section: "Anexos e Fluxo",
-                        allowDate: false,
-                        items: [
-                            { text: "Cópia do edital e anexos, TR, aviso, ata de sessão, resultado, adjudicação e homologação;" },
-                            { text: "Cópia das publicações da ARP no PNCP;" },
-                            { text: "Minuta do contrato a ser assinado com a empresa fornecedora;" },
-                            { text: "Fluxo da modalidade (verificar item no sistema, listar itens/quantidades, dotação e banco de preço)." }
-                        ]
-                    }
+                    { section: "Ofício e Planejamento", allowDate: false, items: [OFICIO_DEMANDANTE, 'etp', 'pca', 'mapa_risco', 'tr', 'dotacao', 'decl_sem_ata'] },
+                    { section: "Justificativas", allowDate: false, items: [
+                        'just_necessidade', 'just_preco',
+                        { id: 'just_vantajosidade', text: "Justificativa da vantagem da adesão, inclusive em situações de provável desabastecimento ou descontinuidade de serviço público (art. 86, §2º, I);" }
+                    ] },
+                    { section: "Orçamentos e Anexos da Adesão", isBudgetSection: true, allowDate: false, items: [
+                        'arp', 'anuencia', 'oficio_gerenciador', 'limites_adesao',
+                        { id: 'orcamento', text: "Orçamento válido (contendo todos os itens solicitados) / Pesquisa de mercado;" },
+                        'formacao_preco', 'preco_publico', 'preco_local', 'orc_solicitacao', 'tce_aplic', 'proposta', 'aceite', 'oficio_fornecedor'
+                    ] },
+                    { section: "Documentação Jurídico Fiscal", hasCompanyFields: true, allowDate: true, items: [CONTRATO_SOCIAL_ESTATUTO, ...HAB_PJ_BASE.slice(1), ...CERTIDOES_PJ] },
+                    { section: "Anexos e Fluxo", allowDate: false, items: [
+                        'copia_edital', 'pncp_arp',
+                        { id: 'minuta', text: "Minuta do contrato a ser assinado com a empresa fornecedora;" },
+                        { id: 'fluxo', text: "Fluxo da modalidade (verificar item no sistema, listar itens/quantidades, dotação e banco de preço)." }
+                    ] },
+                    SEC_FINAL_RP
                 ]
             },
             participacao_rp: {
-                title: "Check List - Participação em Registro de Preço",
+                title: "Check List - Participação em Registro de Preço (IRP)",
                 sections: [
-                    {
-                        section: "Planejamento e Fluxo",
-                        allowDate: false,
-                        items: [
-                            { text: "Oficio da secretaria demandante;" },
-                            { text: "Estudo técnico preliminar – ETP;" },
-                            { text: "Comprovação de Inclusão no PAC;" },
-                            { text: "Termo de referência;" },
-                            { text: "Classificação orçamentaria autorizado pela equipe econômica;", hasDotacaoAction: true },
-                            { text: "Declaração de que não possui ata/contrato ou processos em andamento;" },
-                            { text: "Fluxo da modalidade (verificar se o item tem cadastro, fazer a lista no sistema informando seus itens e quantidades, informar a dotação e realizar o banco de preço (e balizar pelo menor valor)." }
-                        ]
-                    },
-                    {
-                        section: "Anexos",
-                        isBudgetSection: true,
-                        allowDate: false,
-                        items: [
-                            {
-                                text: "Ata de registro de preços objeto da adesão (cópia da original assinada);",
-                                validityRule: {
-                                    type: 'arp',
-                                    label: 'Vigência da Ata de Registro de Preços (ARP)',
-                                    description: 'Vigência padrão de 12 meses (1 ano) a partir da assinatura/publicação, podendo ser aditivada por mais 1 ano (24 meses).'
-                                }
-                            },
-                            {
-                                text: "Manifestação/anuência do órgão gerenciador da ata;",
-                                validityRule: {
-                                    type: 'days',
-                                    days: 90,
-                                    label: 'Anuência do Órgão Gerenciador (90 dias)',
-                                    description: 'A manifestação/anuência do órgão gerenciador possui validade de 90 dias a partir da emissão.'
-                                }
-                            },
-                            { text: "Ofício de Intenção de Registro de Preço do órgão ou secretaria interessada para o órgão (prefeitura, governo do estado, governo federal, exércitos e afins) gerenciador da ata;" },
-                            { text: "Aceite da empresa fornecedora;" },
-                            { text: "Demonstração da vantajosidade econômica da adesão mediante pesquisa de mercado (orçamentos válido contendo todos itens solicitados);", hasQuoteAction: true },
-                            { text: "Formação do preço estimado (método, fontes de pesquisa, responsável pela estimativa, balizamento de preços, orçamentos de outras empresas);" },
-                            {
-                                text: "Comprovante de comunicação ao tce-mt (autorização para adesão a arp – aplic – emitido pelo orgão gerenciador da arp;",
-                                customOptions: ['Tem', 'Não tem', 'Fora do estado']
-                            },
-                            { text: "Cópia do edital e seus anexos, termo de referência do edital, aviso de licitação, ata de sessão de abertura e julgamento de licitação, publicação de aviso de resultado de licitação, termo de adjudicação, termo de homologação;" },
-                            { text: "Cópia das publicações da ARP no PNCP;" },
-                            { text: "Parecer Jurídico);" }
-                        ]
-                    },
-                    {
-                        section: "Documentação Jurídico Fiscal",
-                        hasCompanyFields: true,
-                        allowDate: true,
-                        items: [
-                            { text: "Cópia do contrato social ou estatuto e a última alteração (se houver);", noDate: true },
-                            { text: "Cópia dos documentos pessoais dos sócios (rg e cpf);", noDate: true },
-                            { text: "Alvará em vigência;" },
-                            { text: "Certidão conjunta negativa de débitos federais (receita federal);" },
-                            { text: "Certidão negativa de débitos estaduais (local da empresa);" },
-                            { text: "Certidão negativa de débitos municipais (local da empresa);" },
-                            { text: "Certidão negativa de débitos fgts;" },
-                            { text: "Certidão negativa de débitos trabalhistas;" },
-                            { text: "Declaração de que não possui fatos impeditivos à licitação;", noDate: true },
-                            { text: "Cartão cnpj;", noDate: true },
-                            { text: "Declaração de que não emprega menor;", noDate: true }
-                        ]
-                    }
+                    { section: "Fase 1 — Planejamento e manifestação de interesse na IRP", allowDate: false, items: [
+                        OFICIO_DEMANDANTE, 'etp', 'pca', 'mapa_risco',
+                        { id: 'tr', text: "Termo de referência (ou manifestação de concordância com o TR do órgão gerenciador);" },
+                        'estimativa_demanda', 'decl_sem_ata', 'oficio_irp', 'confirmacao_irp',
+                        { id: 'fluxo', text: "Fluxo da modalidade (verificar se o item tem cadastro, fazer a lista no sistema informando seus itens e quantidades, informar a dotação e realizar o banco de preço - balizar pelo menor valor)." }
+                    ] },
+                    { section: "Pesquisa de Preços", isBudgetSection: true, allowDate: false, items: [
+                        'pesquisa_preco',
+                        { id: 'formacao_preco', text: "Formação do preço estimado (método, fontes de pesquisa, responsável pela estimativa, balizamento de preços, orçamentos de outras empresas);" }
+                    ] },
+                    { section: "Fase 2 — Após a homologação e assinatura da ata", allowDate: false, items: [
+                        { id: 'copia_edital', text: "Cópia do edital e seus anexos, termo de referência do edital, aviso de licitação, ata de sessão de abertura e julgamento, publicação do resultado, termo de adjudicação e termo de homologação;" },
+                        { id: 'arp', text: "Ata de registro de preços assinada, com o Município indicado como órgão participante;" },
+                        'pncp_arp', 'quantitativos_ata',
+                        { id: 'dotacao', text: "Classificação orçamentária autorizada pela equipe econômica (exigida na formalização do contrato);" },
+                        'oficio_convocacao', 'minuta'
+                    ] },
+                    { section: "Documentação Jurídico Fiscal", hasCompanyFields: true, allowDate: true, items: [CONTRATO_SOCIAL_ESTATUTO, ...HAB_PJ_BASE.slice(1), ...CERTIDOES_PJ] },
+                    SEC_FINAL_RP
                 ]
             }
         };
 
+        function resolveItem(entry) {
+            const id = typeof entry === 'string' ? entry : entry.id;
+            const base = ITEM_CATALOG[id];
+            if (!base) throw new Error(`Item não encontrado no catálogo: ${id}`);
+            const overrides = typeof entry === 'string' ? {} : entry;
+            return { ...base, ...overrides, id };
+        }
+
+        const checklistsConfig = {};
+        Object.entries(RAW_CHECKLISTS).forEach(([key, cfg]) => {
+            const seen = new Set();
+            checklistsConfig[key] = {
+                ...cfg,
+                sections: cfg.sections.map(sec => ({
+                    ...sec,
+                    items: sec.items.map(entry => {
+                        const item = resolveItem(entry);
+                        if (seen.has(item.id)) console.error(`Item repetido na lista ${key}: ${item.id}`);
+                        seen.add(item.id);
+                        return item;
+                    })
+                }))
+            };
+        });
+
+        function itemKey(item) { return `it_${item.id}`; }
+        function isItemVisible(item, fundamento) {
+            if (!item.fund || !fundamento) return true;
+            return item.fund.includes(fundamento);
+        }
+        function itemShowsDate(item, sectionAllowsDate) {
+            const hasSpecialModal = Boolean(item.hasQuoteAction || item.validityRule || item.hasDotacaoAction);
+            return sectionAllowsDate && !item.noDate && !hasSpecialModal;
+        }
+
+        // =====================================================================
+        // CONVERSÃO DOS PROCESSOS SALVOS NA VERSÃO ANTERIOR
+        // Na versão anterior as respostas eram salvas pela posição do item
+        // (sec_X_item_Y). Este mapa diz qual código corresponde a cada posição
+        // antiga. null = item retirado (a resposta vai para a observação do protocolo).
+        // =====================================================================
+        const LEGACY_PJ_HAB = ['contrato_social', 'docs_socios', 'alvara', 'cnd_federal', 'cnd_estadual', 'cnd_municipal', 'crf_fgts', 'cndt', 'decl_impeditivos', 'cartao_cnpj', 'decl_menor', 'ceis', 'tce', 'tcu'];
+        const LEGACY_INEX_S0 = ['oficio', 'etp', 'pca', 'mapa_risco', 'tr', 'dotacao'];
+        const LEGACY_INEX_S1 = ['just_necessidade', 'just_fornecedor', 'just_preco', 'just_vantajosidade', 'decl_sem_ata', 'decl_sancoes', 'rel_agiliblue'];
+        const LEGACY_LOC_S0 = ['oficio', 'etp', 'pca', 'mapa_risco', 'tr', 'dotacao', 'matricula', 'bci', 'laudo_avaliacao'];
+        const LEGACY_LOC_S1 = ['just_necessidade', 'just_fornecedor', 'just_preco', 'just_vantajosidade', 'cert_inexist', 'just_singularidade', 'laudo_avaliacao', 'decl_sancoes', 'rel_agiliblue'];
+        const LEGACY_LAYOUT = {
+            inex_pj: [LEGACY_INEX_S0, LEGACY_INEX_S1, ['orcamento', 'orc_solicitacao'],
+                ['contrato_social', 'docs_socios', 'alvara', 'cnd_federal', 'cnd_estadual', 'cnd_municipal', 'crf_fgts', 'cndt', 'decl_impeditivos', 'cartao_cnpj', 'decl_menor', 'decl_exclusividade', 'atestado_capacidade', 'notoria', 'nf_empenho', 'ceis', 'tce', 'tcu'],
+                ['minuta', 'fluxo']],
+            inex_pf: [LEGACY_INEX_S0, LEGACY_INEX_S1, ['orcamento', 'orc_solicitacao'],
+                ['cnd_federal', 'cnd_estadual', 'cnd_municipal', 'cndt', 'decl_impeditivos', 'decl_menor', 'docs_pessoais', 'comp_endereco', 'notoria', 'nf_empenho', 'ceis', 'tce', 'tcu', 'decl_exclusividade'],
+                ['minuta', 'fluxo']],
+            inex_loc_pj: [LEGACY_LOC_S0, LEGACY_LOC_S1, ['orcamento', 'orc_solicitacao'], LEGACY_PJ_HAB, ['minuta', 'fluxo']],
+            inex_loc_pf: [LEGACY_LOC_S0, LEGACY_LOC_S1, ['orcamento', 'orc_solicitacao'],
+                ['docs_pessoais', 'comp_endereco', 'cnd_federal', 'cnd_estadual', 'cnd_municipal', 'cndt', 'decl_impeditivos', 'decl_menor', 'ceis', 'tce', 'tcu'],
+                ['minuta', 'fluxo']],
+            adesao: [['oficio', 'etp', 'pca', 'mapa_risco', 'tr', 'dotacao', 'decl_sem_ata'],
+                ['just_necessidade', null, 'just_preco', 'just_vantajosidade'],
+                ['arp', 'anuencia', 'oficio_gerenciador', 'orcamento', 'formacao_preco', 'preco_publico', 'preco_local', 'orc_solicitacao', 'tce_aplic', 'proposta', 'aceite', 'oficio_fornecedor'],
+                LEGACY_PJ_HAB,
+                ['copia_edital', 'pncp_arp', 'minuta', 'fluxo']],
+            participacao_rp: [['oficio', 'etp', 'pca', 'tr', 'dotacao', 'decl_sem_ata', 'fluxo'],
+                ['arp', null, 'oficio_irp', null, 'pesquisa_preco', 'formacao_preco', null, 'copia_edital', 'pncp_arp', 'parecer'],
+                ['contrato_social', 'docs_socios', 'alvara', 'cnd_federal', 'cnd_estadual', 'cnd_municipal', 'crf_fgts', 'cndt', 'decl_impeditivos', 'cartao_cnpj', 'decl_menor']]
+        };
+        const LEGACY_REMOVED_TEXT = {
+            'adesao:1:1': 'Justificativa da escolha do fornecedor',
+            'participacao_rp:1:1': 'Manifestação/anuência do órgão gerenciador da ata',
+            'participacao_rp:1:3': 'Aceite da empresa fornecedora',
+            'participacao_rp:1:6': 'Comprovante de comunicação ao TCE-MT (adesão a ARP)'
+        };
+        const SCHEMA_VERSION = 2;
+
+        function migrateRecord(record) {
+            if (!record) return record;
+            if ((record.schemaVersion || 0) >= SCHEMA_VERSION) return record;
+            const key = checklistsConfig[record.checklistKey] ? record.checklistKey : 'inex_pj';
+            const layout = LEGACY_LAYOUT[key] || [];
+            const old = record.data || {};
+            const oldVals = record.docValidities || {};
+            const data = {};
+            const docValidities = {};
+            const removedNotes = [];
+
+            ['protocolo_numero', 'secretaria', 'protocolo_obs', 'autenticacao_vias', 'autenticacao_vias_observation'].forEach(k => {
+                if (old[k] !== undefined) data[k] = old[k];
+            });
+            Object.keys(old).forEach(k => {
+                const m = k.match(/^sec_\d+_empresa_(nome|cnpj)$/);
+                if (m && old[k]) data[`empresa_${m[1]}`] = old[k];
+            });
+
+            layout.forEach((ids, si) => {
+                ids.forEach((newId, ii) => {
+                    const oldKey = `sec_${si}_item_${ii}`;
+                    const value = old[oldKey] || '';
+                    const date = old[`${oldKey}_date`] || '';
+                    const obs = String(old[`${oldKey}_observation`] || '').trim();
+                    if (!newId) {
+                        if (value || obs) {
+                            const label = LEGACY_REMOVED_TEXT[`${key}:${si}:${ii}`] || 'Item retirado';
+                            removedNotes.push(`${label}: ${value || 'sem resposta'}${obs ? ` (${obs})` : ''}`);
+                        }
+                        return;
+                    }
+                    const nk = `it_${newId}`;
+                    if (value && !data[nk]) data[nk] = value;
+                    if (date && !data[`${nk}_date`]) data[`${nk}_date`] = date;
+                    if (obs) data[`${nk}_observation`] = data[`${nk}_observation`] ? `${data[`${nk}_observation`]} | ${obs}` : obs;
+                    if (oldVals[oldKey] && !docValidities[nk]) docValidities[nk] = oldVals[oldKey];
+                });
+            });
+
+            if (removedNotes.length) {
+                data.protocolo_obs = [data.protocolo_obs, `Itens retirados na atualização da lista: ${removedNotes.join('; ')}`].filter(Boolean).join('\n');
+            }
+
+            return { ...record, checklistKey: key, data, docValidities, schemaVersion: SCHEMA_VERSION };
+        }
+
+        // =====================================================================
+        // ESTADO DO FORMULÁRIO
+        // =====================================================================
         let currentChecklistKey = 'inex_pj';
         let currentEditingId = null;
+        let loadedUpdatedAt = 0;
         let currentStatusFilter = 'Todos';
+        let currentData = {};
         let currentQuotes = [];
         let currentDotacoes = [];
-        let currentDocValidities = {}; 
+        let currentDocValidities = {};
         let quoteInputMode = 'days';
         let activeDocValContext = null;
 
-        function switchChecklist(key) {
-            currentChecklistKey = key;
+        function getCfg() { return checklistsConfig[currentChecklistKey]; }
+
+        function setActiveChecklistButton(key) {
             document.querySelectorAll('.sel-btn').forEach(b => b.classList.remove('active'));
-            document.getElementById(`btn-${key}`).classList.add('active');
-            
-            const cfg = checklistsConfig[key];
-            if (!currentEditingId) {
-                document.getElementById('doc-title').value = cfg.title;
+            const btn = document.getElementById(`btn-${key}`);
+            if (btn) btn.classList.add('active');
+        }
+
+        function switchChecklist(key) {
+            if (key === currentChecklistKey) return;
+            if (currentEditingId) {
+                const ok = confirm('Há um processo salvo aberto.\n\nTrocar a modalidade vai abrir um NOVO formulário em branco nesta modalidade. O processo salvo não será alterado.\n\nDeseja continuar?');
+                if (!ok) return;
+                currentChecklistKey = key;
+                setActiveChecklistButton(key);
+                clearForm();
+                return;
             }
+            // Formulário ainda não salvo: mantém protocolo, secretaria, cotações, dotações
+            // e as respostas dos itens que existem nas duas listas.
+            const prevTitle = getCfg().title;
+            currentData = collectFormData();
+            currentChecklistKey = key;
+            setActiveChecklistButton(key);
+            const titleEl = document.getElementById('doc-title');
+            if (!titleEl.value.trim() || titleEl.value === prevTitle) titleEl.value = getCfg().title;
             renderForm();
         }
 
@@ -1100,6 +1010,7 @@
             if (btnEl) btnEl.classList.add('active');
             renderHistory();
         }
+
 
         function toggleProtocoloObs() {
             const wrapper = document.getElementById('proto-obs-wrapper');
@@ -1269,6 +1180,44 @@
             return res;
         }
 
+        // =====================================================================
+        // FERIADOS (usados na contagem de dias úteis)
+        // Nacionais fixos + móveis (Carnaval, Sexta-feira Santa e Corpus Christi).
+        // MUNICIPAIS: confira e ajuste a lista conforme o calendário oficial de Rondonópolis.
+        // =====================================================================
+        const FERIADOS_FIXOS = ['01-01', '04-21', '05-01', '09-07', '10-12', '11-02', '11-15', '11-20', '12-25'];
+        const FERIADOS_MUNICIPAIS = ['12-10']; // Aniversário de Rondonópolis — CONFIRMAR e incluir os demais feriados municipais
+        const holidayCache = {};
+
+        function easterSunday(year) {
+            const a = year % 19, b = Math.floor(year / 100), c = year % 100;
+            const d = Math.floor(b / 4), e = b % 4, f = Math.floor((b + 8) / 25);
+            const g = Math.floor((b - f + 1) / 3), h = (19 * a + b - d - g + 15) % 30;
+            const i = Math.floor(c / 4), k = c % 4, l = (32 + 2 * e + 2 * i - h - k) % 7;
+            const m = Math.floor((a + 11 * h + 22 * l) / 451);
+            const month = Math.floor((h + l - 7 * m + 114) / 31);
+            const day = ((h + l - 7 * m + 114) % 31) + 1;
+            return new Date(year, month - 1, day);
+        }
+
+        function getHolidaySet(year) {
+            if (holidayCache[year]) return holidayCache[year];
+            const set = new Set([...FERIADOS_FIXOS, ...FERIADOS_MUNICIPAIS].map(md => `${year}-${md}`));
+            const easter = easterSunday(year);
+            [-48, -47, -2, 60].forEach(offset => { // Carnaval (seg e ter), Sexta-feira Santa, Corpus Christi
+                const d = new Date(easter);
+                d.setDate(d.getDate() + offset);
+                set.add(`${year}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`);
+            });
+            holidayCache[year] = set;
+            return set;
+        }
+
+        function isHoliday(date) {
+            const key = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+            return getHolidaySet(date.getFullYear()).has(key);
+        }
+
         function countBusinessDays(startDate, endDate) {
             if (endDate < startDate) return -1;
             let count = 0;
@@ -1276,11 +1225,12 @@
             cur.setDate(cur.getDate() + 1);
             while (cur <= endDate) {
                 const day = cur.getDay();
-                if (day !== 0 && day !== 6) count++;
+                if (day !== 0 && day !== 6 && !isHoliday(cur)) count++;
                 cur.setDate(cur.getDate() + 1);
             }
             return count;
         }
+
 
         function evaluatePeriodStatus(startStr, endStr) {
             const start = parseDateBR(startStr);
@@ -1339,21 +1289,129 @@
             return res;
         }
 
-        function updateDateStatus(inputId) {
-            const dateInput = document.getElementById(`${inputId}_date`);
+        function todayZero() {
+            const t = new Date();
+            t.setHours(0, 0, 0, 0);
+            return t;
+        }
+
+        // Situação de uma data de vencimento: 'expired' | 'warning' (≤ 3 dias úteis) | 'valid' | null
+        function statusOfEndDate(endStr) {
+            const end = parseDateBR(endStr);
+            if (!end) return null;
+            const today = todayZero();
+            if (end < today) return 'expired';
+            return countBusinessDays(today, end) <= 3 ? 'warning' : 'valid';
+        }
+
+        // Vencimento efetivo de um item com controle de validade.
+        // Ex.: a anuência (90 dias) nunca passa do fim da vigência da ata.
+        function getValidityEnd(key, rule, docVals) {
+            const dv = (docVals || {})[key];
+            if (!dv || !dv.endDate) return null;
+            let endDate = dv.endDate;
+            let capped = false;
+            if (rule && rule.capBy) {
+                const ref = docVals[`it_${rule.capBy}`];
+                if (ref && ref.endDate) {
+                    const own = parseDateBR(endDate), refEnd = parseDateBR(ref.endDate);
+                    if (own && refEnd && refEnd < own) {
+                        endDate = ref.endDate;
+                        capped = true;
+                    }
+                }
+            }
+            return { startDate: dv.startDate, endDate, capped, aditivoYears: dv.aditivoYears, customEndDate: dv.customEndDate };
+        }
+
+        // Resposta "efetiva" de um item: "Tem" e "Vencido" são recalculados a partir
+        // da data de validade sempre que o processo é aberto ou impresso.
+        function getItemEndDate(item, data, docVals) {
+            const key = itemKey(item);
+            if (item.validityRule) {
+                const v = getValidityEnd(key, item.validityRule, docVals);
+                return v ? v.endDate : '';
+            }
+            return data[`${key}_date`] || '';
+        }
+
+        function effectiveValue(item, data, docVals) {
+            const key = itemKey(item);
+            const value = data[key] || '';
+            if (value !== 'Tem' && value !== 'Vencido') return value;
+            const st = statusOfEndDate(getItemEndDate(item, data, docVals));
+            if (!st) return value;
+            return st === 'expired' ? 'Vencido' : 'Tem';
+        }
+
+        function updateDateStatus(key) {
+            const dateInput = document.getElementById(`${key}_date`);
             if (!dateInput) return;
             completeDateYear(dateInput);
             const date = parseDateBR(dateInput.value);
             if (!date) return;
-            const today = new Date();
-            today.setHours(0,0,0,0);
-            const desired = date < today ? 'Vencido' : 'Tem';
-            const radio = document.querySelector(`input[name="${inputId}"][value="${desired}"]`);
+            const desired = date < todayZero() ? 'Vencido' : 'Tem';
+            const radio = document.querySelector(`input[name="${key}"][value="${desired}"]`);
             if (radio) {
+                document.querySelectorAll(`input[name="${key}"]`).forEach(r => r.dataset.wasChecked = "false");
                 radio.checked = true;
                 radio.dataset.wasChecked = "true";
             }
+            updatePendingSummary();
         }
+
+        // =====================================================================
+        // RESUMO DE PENDÊNCIAS
+        // =====================================================================
+        function computeSummary(checklistKey, data, docVals) {
+            const cfg = checklistsConfig[checklistKey] || checklistsConfig.inex_pj;
+            const fundamento = cfg.hasFundamento ? (data.fundamento || '') : '';
+            const s = { total: 0, tem: 0, naoTem: 0, vencido: 0, vazio: 0, alerta: 0, pendentes: [] };
+            cfg.sections.forEach(section => {
+                section.items.forEach(item => {
+                    if (!isItemVisible(item, fundamento)) return;
+                    s.total++;
+                    const v = effectiveValue(item, data, docVals);
+                    if (v === 'Tem' || v === 'Fora do estado') {
+                        s.tem++;
+                        if (statusOfEndDate(getItemEndDate(item, data, docVals)) === 'warning') {
+                            s.alerta++;
+                            s.pendentes.push({ section: section.section, text: item.text, situacao: 'Vence em até 3 dias úteis' });
+                        }
+                    } else if (v === 'Não tem') {
+                        s.naoTem++;
+                        s.pendentes.push({ section: section.section, text: item.text, situacao: 'Não tem' });
+                    } else if (v === 'Vencido') {
+                        s.vencido++;
+                        s.pendentes.push({ section: section.section, text: item.text, situacao: 'Vencido' });
+                    } else {
+                        s.vazio++;
+                        s.pendentes.push({ section: section.section, text: item.text, situacao: 'Sem resposta' });
+                    }
+                });
+            });
+            return s;
+        }
+
+        function summaryChipsHTML(s) {
+            return `
+                <span class="ps-chip ps-tem">✅ ${s.tem} Tem</span>
+                <span class="ps-chip ps-nao">❌ ${s.naoTem} Não tem</span>
+                <span class="ps-chip ps-venc">⛔ ${s.vencido} Vencido</span>
+                <span class="ps-chip ps-vazio">⬜ ${s.vazio} Sem resposta</span>
+                ${s.alerta ? `<span class="ps-chip ps-alerta">⚠️ ${s.alerta} vence(m) em até 3 dias úteis</span>` : ''}
+                <span class="ps-total">${s.total} itens</span>
+            `;
+        }
+
+        function updatePendingSummary() {
+            const box = document.getElementById('pending-summary');
+            if (!box) return;
+            const data = collectFormData();
+            const s = computeSummary(currentChecklistKey, data, currentDocValidities);
+            box.innerHTML = summaryChipsHTML(s);
+        }
+
 
         function updateQuoteCountBadge() {
             const badge = document.getElementById('quote-count-pill');
@@ -1393,48 +1451,89 @@
             });
         }
 
-        function renderForm(savedRecord = null) {
+        // =====================================================================
+        // FORMULÁRIO
+        // =====================================================================
+        function setObsToggleState(wrapperId, btnId, open) {
+            const wrapper = document.getElementById(wrapperId);
+            const btn = document.getElementById(btnId);
+            wrapper.classList.toggle('hidden', !open);
+            btn.classList.toggle('active', open);
+            btn.textContent = open ? '✕ Ocultar' : '📝 Observação';
+        }
+
+        // Lê o que está na tela. Itens ocultos pelo fundamento mantêm o valor anterior.
+        function collectFormData() {
+            const fd = { ...currentData };
+            fd['protocolo_numero'] = document.getElementById('doc-protocolo').value;
+            fd['secretaria'] = document.getElementById('doc-secretaria').value;
+            fd['protocolo_obs'] = document.getElementById('doc-protocolo-obs').value;
+            const authSelected = document.querySelector('input[name="autenticacao_vias"]:checked');
+            fd['autenticacao_vias'] = authSelected ? authSelected.value : '';
+            fd['autenticacao_vias_observation'] = document.getElementById('autenticacao_vias_observation').value || '';
+
+            const fundEl = document.getElementById('doc-fundamento');
+            if (fundEl) fd['fundamento'] = fundEl.value;
+            const empNomeEl = document.getElementById('empresa_nome');
+            const empCnpjEl = document.getElementById('empresa_cnpj');
+            if (empNomeEl) fd['empresa_nome'] = empNomeEl.value || '';
+            if (empCnpjEl) fd['empresa_cnpj'] = empCnpjEl.value || '';
+
+            getCfg().sections.forEach(section => {
+                section.items.forEach(item => {
+                    const key = itemKey(item);
+                    const radios = document.querySelectorAll(`input[name="${key}"]`);
+                    if (!radios.length) return; // item não está na tela
+                    const selected = document.querySelector(`input[name="${key}"]:checked`);
+                    fd[key] = selected ? selected.value : '';
+                    const dateEl = document.getElementById(`${key}_date`);
+                    if (dateEl) fd[`${key}_date`] = dateEl.value || '';
+                    const obsEl = document.getElementById(`${key}_observation`);
+                    if (obsEl) fd[`${key}_observation`] = obsEl.value || '';
+                });
+            });
+            return fd;
+        }
+
+        function renderForm() {
             const container = document.getElementById('form-content');
             container.innerHTML = '';
-
-            const formData = savedRecord ? (savedRecord.data || savedRecord) : {};
-            if (savedRecord) {
-                currentQuotes = Array.isArray(savedRecord.quotes) ? JSON.parse(JSON.stringify(savedRecord.quotes)) : [];
-                currentDotacoes = Array.isArray(savedRecord.dotacoes) ? JSON.parse(JSON.stringify(savedRecord.dotacoes)) : [];
-                currentDocValidities = savedRecord.docValidities ? JSON.parse(JSON.stringify(savedRecord.docValidities)) : {};
-                if (savedRecord.checklistKey) {
-                    currentChecklistKey = savedRecord.checklistKey;
-                    document.querySelectorAll('.sel-btn').forEach(b => b.classList.remove('active'));
-                    const btn = document.getElementById(`btn-${currentChecklistKey}`);
-                    if (btn) btn.classList.add('active');
-                }
-            }
+            const formData = currentData;
 
             document.getElementById('doc-protocolo').value = formData['protocolo_numero'] || '';
             document.getElementById('doc-secretaria').value = formData['secretaria'] || '';
             const protoObs = formData['protocolo_obs'] || '';
             document.getElementById('doc-protocolo-obs').value = protoObs;
-            
-            const protoObsWrapper = document.getElementById('proto-obs-wrapper');
-            const protoObsBtn = document.getElementById('proto-obs-btn');
-            if (protoObs.trim()) {
-                protoObsWrapper.classList.remove('hidden');
-                protoObsBtn.classList.add('active');
-                protoObsBtn.textContent = '✕ Ocultar';
-            } else {
-                protoObsWrapper.classList.add('hidden');
-                protoObsBtn.classList.remove('active');
-                protoObsBtn.textContent = '📝 Observação';
-            }
-
+            setObsToggleState('proto-obs-wrapper', 'proto-obs-btn', Boolean(protoObs.trim()));
             restoreAuthSection(formData);
 
-            const cfg = checklistsConfig[currentChecklistKey];
+            const cfg = getCfg();
+            const fundamento = cfg.hasFundamento ? (formData['fundamento'] || '') : '';
 
-            cfg.sections.forEach((section, secIndex) => {
+            if (cfg.hasFundamento) {
+                const box = document.createElement('div');
+                box.className = 'fundamento-box';
+                box.innerHTML = `
+                    <label for="doc-fundamento">⚖️ Fundamento da inexigibilidade</label>
+                    <select id="doc-fundamento" class="fundamento-select">
+                        ${FUNDAMENTOS.map(f => `<option value="${f.v}"${f.v === fundamento ? ' selected' : ''}>${escapeHTML(f.l)}</option>`).join('')}
+                    </select>
+                    <small>Mostra apenas os documentos específicos do fundamento escolhido (exclusividade, artista, notória especialização). Os demais itens aparecem sempre.</small>
+                `;
+                box.querySelector('select').addEventListener('change', (e) => {
+                    currentData = collectFormData();
+                    currentData['fundamento'] = e.target.value;
+                    renderForm();
+                });
+                container.appendChild(box);
+            }
+
+            cfg.sections.forEach(section => {
+                const items = section.items.filter(item => isItemVisible(item, fundamento));
+                if (!items.length) return;
+
                 const sectionTitle = document.createElement('h3');
                 sectionTitle.className = 'section-header';
-
                 const titleSpan = document.createElement('span');
                 titleSpan.textContent = section.section;
                 sectionTitle.appendChild(titleSpan);
@@ -1447,86 +1546,57 @@
                     reportBtn.onclick = openQuotesReportModal;
                     sectionTitle.appendChild(reportBtn);
                 }
-
                 container.appendChild(sectionTitle);
 
                 if (section.hasCompanyFields) {
                     const empresaBox = document.createElement('div');
                     empresaBox.className = 'empresa-ident-box';
-
-                    const nameField = document.createElement('div');
-                    nameField.className = 'empresa-field';
-                    const nameLabel = document.createElement('label');
-                    nameLabel.htmlFor = `sec_${secIndex}_empresa_nome`;
-                    nameLabel.textContent = 'Nome da Empresa:';
-                    const nameInput = document.createElement('input');
-                    nameInput.type = 'text';
-                    nameInput.id = `sec_${secIndex}_empresa_nome`;
-                    nameInput.name = `sec_${secIndex}_empresa_nome`;
-                    nameInput.className = 'empresa-input';
-                    nameInput.placeholder = 'Razão social da empresa...';
-                    nameInput.value = formData[`sec_${secIndex}_empresa_nome`] || '';
-                    nameField.appendChild(nameLabel);
-                    nameField.appendChild(nameInput);
-
-                    const cnpjField = document.createElement('div');
-                    cnpjField.className = 'empresa-field';
-                    const cnpjLabel = document.createElement('label');
-                    cnpjLabel.htmlFor = `sec_${secIndex}_empresa_cnpj`;
-                    cnpjLabel.textContent = 'CNPJ:';
-                    const cnpjInput = document.createElement('input');
-                    cnpjInput.type = 'text';
-                    cnpjInput.id = `sec_${secIndex}_empresa_cnpj`;
-                    cnpjInput.name = `sec_${secIndex}_empresa_cnpj`;
-                    cnpjInput.className = 'empresa-input';
-                    cnpjInput.placeholder = '00.000.000/0000-00';
-                    cnpjInput.maxLength = 18;
-                    cnpjInput.inputMode = 'numeric';
-                    cnpjInput.value = formData[`sec_${secIndex}_empresa_cnpj`] || '';
+                    empresaBox.innerHTML = `
+                        <div class="empresa-field">
+                            <label for="empresa_nome">Nome da Empresa:</label>
+                            <input type="text" id="empresa_nome" class="empresa-input" placeholder="Razão social da empresa...">
+                        </div>
+                        <div class="empresa-field">
+                            <label for="empresa_cnpj">CNPJ:</label>
+                            <input type="text" id="empresa_cnpj" class="empresa-input" placeholder="00.000.000/0000-00" maxlength="18" inputmode="numeric">
+                        </div>
+                    `;
+                    empresaBox.querySelector('#empresa_nome').value = formData['empresa_nome'] || '';
+                    const cnpjInput = empresaBox.querySelector('#empresa_cnpj');
+                    cnpjInput.value = formData['empresa_cnpj'] || '';
                     cnpjInput.addEventListener('input', () => maskCNPJInput(cnpjInput));
-                    cnpjField.appendChild(cnpjLabel);
-                    cnpjField.appendChild(cnpjInput);
-
-                    empresaBox.appendChild(nameField);
-                    empresaBox.appendChild(cnpjField);
                     container.appendChild(empresaBox);
                 }
 
                 const sectionAllowsDate = section.allowDate !== false;
-
-                section.items.forEach((item, itemIndex) => {
-                    const inputId = `sec_${secIndex}_item_${itemIndex}`;
-                    renderItemRow(container, item, inputId, formData, sectionAllowsDate);
-                });
+                items.forEach(item => renderItemRow(container, item, formData, sectionAllowsDate));
             });
+
+            updatePendingSummary();
         }
 
-        function getValidityButtonHTML(inputId, rule) {
-            const savedVal = currentDocValidities[inputId];
-            if (!savedVal || !savedVal.endDate) {
-                return `📅 Definir Validade`;
-            }
-            const ev = evaluatePeriodStatus(savedVal.startDate, savedVal.endDate);
-            const aditivoTag = savedVal.aditivoYears === 2 ? ' (Aditivada 2 anos)' : '';
-            if (ev.status === 'expired') {
-                return `🔴 Vencido em ${savedVal.endDate}${aditivoTag}`;
-            }
-            if (ev.status === 'warning') {
-                return `⚠️ Vence em ${savedVal.endDate} (${ev.businessDaysLeft}d úteis)${aditivoTag}`;
-            }
-            return `🟢 Válido até ${savedVal.endDate}${aditivoTag}`;
+        function getValidityButtonHTML(key, rule) {
+            const v = getValidityEnd(key, rule, currentDocValidities);
+            if (!v) return `📅 Definir Validade`;
+            const ev = evaluatePeriodStatus(v.startDate, v.endDate);
+            const aditivoTag = v.aditivoYears === 2 && !v.customEndDate ? ' (Aditivada 2 anos)' : '';
+            const capTag = v.capped ? ' (limite: vigência da ata)' : '';
+            if (ev.status === 'expired') return `🔴 Vencido em ${v.endDate}${aditivoTag}${capTag}`;
+            if (ev.status === 'warning') return `⚠️ Vence em ${v.endDate} (${ev.businessDaysLeft}d úteis)${aditivoTag}${capTag}`;
+            return `🟢 Válido até ${v.endDate}${aditivoTag}${capTag}`;
         }
 
-        function getValidityButtonClass(inputId) {
-            const savedVal = currentDocValidities[inputId];
-            if (!savedVal || !savedVal.endDate) return 'validity-trigger-btn';
-            const ev = evaluatePeriodStatus(savedVal.startDate, savedVal.endDate);
+        function getValidityButtonClass(key, rule) {
+            const v = getValidityEnd(key, rule, currentDocValidities);
+            if (!v) return 'validity-trigger-btn';
+            const ev = evaluatePeriodStatus(v.startDate, v.endDate);
             if (ev.status === 'expired') return 'validity-trigger-btn status-expired';
             if (ev.status === 'warning') return 'validity-trigger-btn status-warning';
             return 'validity-trigger-btn';
         }
 
-        function renderItemRow(container, item, inputId, formData, sectionAllowsDate) {
+        function renderItemRow(container, item, formData, sectionAllowsDate) {
+            const key = itemKey(item);
             const row = document.createElement('div');
             row.className = 'item-row';
 
@@ -1535,9 +1605,9 @@
             label.textContent = item.text;
             row.appendChild(label);
 
-            const savedValue = formData[inputId] || '';
-            const savedDate = formData[`${inputId}_date`] || '';
-            const savedObs = formData[`${inputId}_observation`] || '';
+            const savedValue = effectiveValue(item, formData, currentDocValidities);
+            const savedDate = formData[`${key}_date`] || '';
+            const savedObs = formData[`${key}_observation`] || '';
 
             const optionsGroup = document.createElement('div');
             optionsGroup.className = 'options-group';
@@ -1570,17 +1640,15 @@
             if (item.validityRule) {
                 const valBtn = document.createElement('button');
                 valBtn.type = 'button';
-                valBtn.id = `val_btn_${inputId}`;
-                valBtn.className = getValidityButtonClass(inputId);
-                valBtn.innerHTML = getValidityButtonHTML(inputId, item.validityRule);
-                valBtn.onclick = () => openDocValidityModal(inputId, item.validityRule, item.text);
+                valBtn.id = `val_btn_${key}`;
+                valBtn.className = getValidityButtonClass(key, item.validityRule);
+                valBtn.innerHTML = getValidityButtonHTML(key, item.validityRule);
+                valBtn.onclick = () => openDocValidityModal(key, item.validityRule, item.text);
                 optionsGroup.appendChild(valBtn);
             }
 
-            const hasSpecialModal = Boolean(item.hasQuoteAction || item.validityRule || item.hasDotacaoAction);
-            const showDateAndVencido = sectionAllowsDate && !item.noDate && !hasSpecialModal;
-            const showVencidoOption = showDateAndVencido || Boolean(item.validityRule);
-
+            const showDate = itemShowsDate(item, sectionAllowsDate);
+            const showVencidoOption = showDate || Boolean(item.validityRule);
             const options = Array.isArray(item.customOptions)
                 ? item.customOptions
                 : (showVencidoOption ? ['Tem', 'Não tem', 'Vencido'] : ['Tem', 'Não tem']);
@@ -1589,14 +1657,13 @@
                 const wrapper = document.createElement('div');
                 const radio = document.createElement('input');
                 radio.type = 'radio';
-                radio.name = inputId;
-                radio.id = `${inputId}_opt${optIndex}`;
+                radio.name = key;
+                radio.id = `${key}_opt${optIndex}`;
                 radio.value = opt;
                 if (savedValue === opt) {
                     radio.checked = true;
                     radio.dataset.wasChecked = "true";
                 }
-
                 radio.addEventListener('click', function() {
                     if (this.dataset.wasChecked === "true") {
                         this.checked = false;
@@ -1605,12 +1672,11 @@
                         document.querySelectorAll(`input[name="${this.name}"]`).forEach(r => r.dataset.wasChecked = "false");
                         this.dataset.wasChecked = "true";
                     }
+                    updatePendingSummary();
                 });
-
                 const radioLabel = document.createElement('label');
-                radioLabel.htmlFor = `${inputId}_opt${optIndex}`;
+                radioLabel.htmlFor = radio.id;
                 radioLabel.textContent = opt;
-
                 wrapper.appendChild(radio);
                 wrapper.appendChild(radioLabel);
                 optionsGroup.appendChild(wrapper);
@@ -1618,21 +1684,27 @@
 
             row.appendChild(optionsGroup);
 
-            if (showDateAndVencido) {
+            if (showDate) {
+                const dateWrap = document.createElement('label');
+                dateWrap.className = 'date-wrap';
+                dateWrap.htmlFor = `${key}_date`;
+                const dateCaption = document.createElement('span');
+                dateCaption.textContent = 'Válida até';
                 const dateInput = document.createElement('input');
                 dateInput.type = 'text';
-                dateInput.name = `${inputId}_date`;
-                dateInput.id = `${inputId}_date`;
+                dateInput.id = `${key}_date`;
                 dateInput.className = 'date-input';
                 dateInput.placeholder = 'dd/mm/aaaa';
+                dateInput.title = 'Data de vencimento (validade) do documento';
                 dateInput.maxLength = 10;
                 dateInput.inputMode = 'numeric';
                 dateInput.value = savedDate;
-                
                 dateInput.addEventListener('input', () => maskDateInput(dateInput));
-                dateInput.addEventListener('blur', () => updateDateStatus(inputId));
-                dateInput.addEventListener('change', () => updateDateStatus(inputId));
-                row.appendChild(dateInput);
+                dateInput.addEventListener('blur', () => updateDateStatus(key));
+                dateInput.addEventListener('change', () => updateDateStatus(key));
+                dateWrap.appendChild(dateCaption);
+                dateWrap.appendChild(dateInput);
+                row.appendChild(dateWrap);
             }
 
             const obsButton = document.createElement('button');
@@ -1643,10 +1715,8 @@
 
             const obsWrapper = document.createElement('div');
             obsWrapper.className = `observation-wrapper ${savedObs.trim() ? '' : 'hidden'}`;
-
             const obsInput = document.createElement('textarea');
-            obsInput.id = `${inputId}_observation`;
-            obsInput.name = `${inputId}_observation`;
+            obsInput.id = `${key}_observation`;
             obsInput.className = 'observation-input';
             obsInput.placeholder = 'Digite uma observação para este item, se necessário...';
             obsInput.value = savedObs;
@@ -1661,9 +1731,9 @@
             obsWrapper.appendChild(obsInput);
             row.appendChild(obsButton);
             row.appendChild(obsWrapper);
-
             container.appendChild(row);
         }
+
 
         // Funções do Modal de Dotações Orçamentárias
         function openDotacaoModal() {
@@ -1776,34 +1846,27 @@
             }).join('');
         }
 
-        function openDocValidityModal(inputId, rule, itemText) {
-            activeDocValContext = { inputId, rule, itemText };
+        // =====================================================================
+        // CONTROLE DE VALIDADE DE DOCUMENTOS
+        // =====================================================================
+        function openDocValidityModal(key, rule, itemText) {
+            activeDocValContext = { key, rule, itemText };
             document.getElementById('doc-val-modal-title').textContent = `📅 ${rule.label}`;
             document.getElementById('doc-val-modal-subtitle').textContent = rule.description || '';
+            document.getElementById('doc-val-start-label').textContent = rule.startLabel || 'Data de Emissão / Assinatura / Início *';
 
-            const aditivoField = document.getElementById('doc-val-aditivo-field');
-            const customEndField = document.getElementById('doc-val-custom-end-field');
-            aditivoField.style.display = rule.type === 'arp' ? 'flex' : 'none';
-            customEndField.style.display = rule.allowCustomEnd ? 'flex' : 'none';
+            document.getElementById('doc-val-aditivo-field').style.display = rule.type === 'arp' ? 'flex' : 'none';
+            document.getElementById('doc-val-custom-end-field').style.display = rule.allowCustomEnd ? 'flex' : 'none';
+            document.getElementById('doc-val-custom-end-label').textContent = rule.type === 'arp'
+                ? 'Ou informe a data final indicada na ata (opcional)'
+                : 'Ou informe Data Final Específica (Opcional)';
 
-            const existing = currentDocValidities[inputId];
+            const existing = currentDocValidities[key];
             const clearBtn = document.getElementById('doc-val-clear-btn');
-
-            if (existing) {
-                document.getElementById('doc-val-start').value = existing.startDate || '';
-                if (rule.type === 'arp') {
-                    document.getElementById('doc-val-aditivo').value = String(existing.aditivoYears || 1);
-                }
-                if (rule.allowCustomEnd) {
-                    document.getElementById('doc-val-custom-end').value = existing.customEndDate || '';
-                }
-                clearBtn.style.display = 'inline-block';
-            } else {
-                document.getElementById('doc-val-start').value = '';
-                document.getElementById('doc-val-aditivo').value = '1';
-                document.getElementById('doc-val-custom-end').value = '';
-                clearBtn.style.display = 'none';
-            }
+            document.getElementById('doc-val-start').value = existing ? (existing.startDate || '') : '';
+            document.getElementById('doc-val-aditivo').value = existing && rule.type === 'arp' ? String(existing.aditivoYears || 1) : '1';
+            document.getElementById('doc-val-custom-end').value = existing && rule.allowCustomEnd ? (existing.customEndDate || '') : '';
+            clearBtn.style.display = existing ? 'inline-block' : 'none';
 
             updateDocValidityPreview();
             document.getElementById('doc-validity-modal').classList.add('show');
@@ -1818,39 +1881,35 @@
         function calculateDocEndDate() {
             if (!activeDocValContext) return null;
             const { rule } = activeDocValContext;
-            const startStr = document.getElementById('doc-val-start').value.trim();
-            const startObj = parseDateBR(startStr);
+            const startObj = parseDateBR(document.getElementById('doc-val-start').value.trim());
             if (!startObj) return null;
 
             let endObj = null;
             let aditivoYears = 1;
             let customEndDate = '';
 
-            if (rule.type === 'days') {
-                endObj = new Date(startObj);
-                endObj.setDate(endObj.getDate() + rule.days);
-            } else if (rule.type === 'arp') {
-                aditivoYears = parseInt(document.getElementById('doc-val-aditivo').value, 10) || 1;
-                endObj = addYearsSafe(startObj, aditivoYears);
-            } else if (rule.type === 'years') {
-                const customInput = document.getElementById('doc-val-custom-end').value.trim();
-                if (customInput) {
-                    const parsedCustom = parseDateBR(customInput);
-                    if (!parsedCustom) return { error: 'Data final específica inválida. Use dd/mm/aaaa.' };
-                    if (parsedCustom < startObj) return { error: 'A data final não pode ser anterior à data inicial.' };
-                    endObj = parsedCustom;
-                    customEndDate = formatDateBR(parsedCustom);
-                } else {
-                    endObj = addYearsSafe(startObj, rule.years || 1);
-                }
+            const customInput = rule.allowCustomEnd ? document.getElementById('doc-val-custom-end').value.trim() : '';
+            if (customInput) {
+                const parsedCustom = parseDateBR(customInput);
+                if (!parsedCustom) return { error: 'Data final específica inválida. Use dd/mm/aaaa.' };
+                if (parsedCustom < startObj) return { error: 'A data final não pode ser anterior à data inicial.' };
+                endObj = parsedCustom;
+                customEndDate = formatDateBR(parsedCustom);
             }
 
-            return {
-                startDate: formatDateBR(startObj),
-                endDate: formatDateBR(endObj),
-                aditivoYears,
-                customEndDate
-            };
+            if (rule.type === 'arp') {
+                aditivoYears = parseInt(document.getElementById('doc-val-aditivo').value, 10) || 1;
+                if (!endObj) endObj = addYearsSafe(startObj, aditivoYears);
+            } else if (rule.type === 'days') {
+                if (!endObj) {
+                    endObj = new Date(startObj);
+                    endObj.setDate(endObj.getDate() + rule.days);
+                }
+            } else if (rule.type === 'years') {
+                if (!endObj) endObj = addYearsSafe(startObj, rule.years || 1);
+            }
+
+            return { startDate: formatDateBR(startObj), endDate: formatDateBR(endObj), aditivoYears, customEndDate };
         }
 
         function updateDocValidityPreview() {
@@ -1867,22 +1926,29 @@
                 return;
             }
 
-            const ev = evaluatePeriodStatus(calc.startDate, calc.endDate);
+            const { key, rule } = activeDocValContext;
+            const simulated = { ...currentDocValidities, [key]: calc };
+            const eff = getValidityEnd(key, rule, simulated);
+            const ev = evaluatePeriodStatus(calc.startDate, eff.endDate);
             previewEl.className = `calc-preview-box ${ev.status}`;
             previewEl.innerHTML = `
-                <strong>Início:</strong> ${calc.startDate} &nbsp;|&nbsp; <strong>Vencimento:</strong> ${calc.endDate}<br>
+                <strong>Início:</strong> ${calc.startDate} &nbsp;|&nbsp; <strong>Vencimento:</strong> ${eff.endDate}<br>
+                ${eff.capped ? `<strong>Atenção:</strong> o prazo de ${rule.days} dias terminaria em ${calc.endDate}, mas a ata vence antes; vale a vigência da ata.<br>` : ''}
                 <strong>Situação:</strong> ${ev.label} — ${ev.detail}
                 ${ev.warningNote ? `<br><strong>${ev.warningNote}</strong>` : ''}
             `;
+        }
+
+        function refreshFormKeepingAnswers(overrides) {
+            currentData = { ...collectFormData(), ...(overrides || {}) };
+            renderForm();
         }
 
         function saveDocValidity() {
             if (!activeDocValContext) return;
             const startInput = document.getElementById('doc-val-start');
             completeDateYear(startInput);
-            if (activeDocValContext.rule.allowCustomEnd) {
-                completeDateYear(document.getElementById('doc-val-custom-end'));
-            }
+            if (activeDocValContext.rule.allowCustomEnd) completeDateYear(document.getElementById('doc-val-custom-end'));
 
             const calc = calculateDocEndDate();
             if (!calc) {
@@ -1895,8 +1961,8 @@
                 return;
             }
 
-            const { inputId, rule, itemText } = activeDocValContext;
-            currentDocValidities[inputId] = {
+            const { key, rule, itemText } = activeDocValContext;
+            currentDocValidities[key] = {
                 startDate: calc.startDate,
                 endDate: calc.endDate,
                 aditivoYears: calc.aditivoYears,
@@ -1906,34 +1972,21 @@
                 ruleType: rule.type
             };
 
-            const ev = evaluatePeriodStatus(calc.startDate, calc.endDate);
-            const desiredRadio = ev.status === 'expired' ? 'Vencido' : 'Tem';
-            const radio = document.querySelector(`input[name="${inputId}"][value="${desiredRadio}"]`);
-            if (radio) {
-                radio.checked = true;
-                radio.dataset.wasChecked = "true";
-            }
-
-            const btn = document.getElementById(`val_btn_${inputId}`);
-            if (btn) {
-                btn.className = getValidityButtonClass(inputId);
-                btn.innerHTML = getValidityButtonHTML(inputId, rule);
-            }
-
+            const eff = getValidityEnd(key, rule, currentDocValidities);
+            const desired = statusOfEndDate(eff.endDate) === 'expired' ? 'Vencido' : 'Tem';
             closeDocValidityModal();
+            // Re-renderiza para atualizar também itens dependentes (ex.: anuência limitada pela ata)
+            refreshFormKeepingAnswers({ [key]: desired });
         }
 
         function clearDocValidity() {
             if (!activeDocValContext) return;
-            const { inputId } = activeDocValContext;
-            delete currentDocValidities[inputId];
-            const btn = document.getElementById(`val_btn_${inputId}`);
-            if (btn) {
-                btn.className = 'validity-trigger-btn';
-                btn.innerHTML = `📅 Definir Validade`;
-            }
+            const { key } = activeDocValContext;
+            delete currentDocValidities[key];
             closeDocValidityModal();
+            refreshFormKeepingAnswers();
         }
+
 
         function openAddQuoteModal() {
             document.getElementById('quote-supplier').value = '';
@@ -2171,87 +2224,114 @@
             printWin.document.close();
         }
 
-        async function saveDataSilently() {
-            const title = document.getElementById('doc-title').value;
-            if (!title) return;
-            const formData = {};
-
-            formData['protocolo_numero'] = document.getElementById('doc-protocolo').value;
-            formData['secretaria'] = document.getElementById('doc-secretaria').value;
-            formData['protocolo_obs'] = document.getElementById('doc-protocolo-obs').value;
-
-            const authSelected = document.querySelector('input[name="autenticacao_vias"]:checked');
-            formData['autenticacao_vias'] = authSelected ? authSelected.value : '';
-            formData['autenticacao_vias_observation'] = document.getElementById('autenticacao_vias_observation').value || '';
-
-            const cfg = checklistsConfig[currentChecklistKey];
-            cfg.sections.forEach((section, secIndex) => {
-                if (section.hasCompanyFields) {
-                    const empNomeEl = document.getElementById(`sec_${secIndex}_empresa_nome`);
-                    const empCnpjEl = document.getElementById(`sec_${secIndex}_empresa_cnpj`);
-                    if (empNomeEl) formData[`sec_${secIndex}_empresa_nome`] = empNomeEl.value || '';
-                    if (empCnpjEl) formData[`sec_${secIndex}_empresa_cnpj`] = empCnpjEl.value || '';
-                }
-
-                const sectionAllowsDate = section.allowDate !== false;
-                section.items.forEach((item, itemIndex) => {
-                    const inputId = `sec_${secIndex}_item_${itemIndex}`;
-                    const selected = document.querySelector(`input[name="${inputId}"]:checked`);
-                    formData[inputId] = selected ? selected.value : '';
-                    const hasSpecialModal = Boolean(item.hasQuoteAction || item.validityRule || item.hasDotacaoAction);
-                    const showDate = sectionAllowsDate && !item.noDate && !hasSpecialModal;
-                    if (showDate && document.getElementById(`${inputId}_date`)) {
-                        formData[`${inputId}_date`] = document.getElementById(`${inputId}_date`).value || '';
-                    }
-                    const obsEl = document.getElementById(`${inputId}_observation`);
-                    if (obsEl) {
-                        formData[`${inputId}_observation`] = obsEl.value || '';
-                    }
-                });
-            });
-
-            const history = window.cloudHistory || [];
-            let existingStatus = 'Em andamento';
-            let createdAt = Date.now();
-
-            if (currentEditingId) {
-                const existingRecord = history.find(h => h.id === currentEditingId);
-                if (existingRecord) {
-                    if (existingRecord.status) existingStatus = existingRecord.status;
-                    if (existingRecord.createdAt) createdAt = existingRecord.createdAt;
-                }
+        // =====================================================================
+        // CARREGAR / SALVAR / NOVO / DUPLICAR
+        // =====================================================================
+        function loadRecordIntoForm(record, { asCopy = false } = {}) {
+            const r = migrateRecord(record);
+            currentChecklistKey = r.checklistKey || 'inex_pj';
+            setActiveChecklistButton(currentChecklistKey);
+            currentData = { ...(r.data || {}) };
+            currentQuotes = Array.isArray(r.quotes) ? JSON.parse(JSON.stringify(r.quotes)) : [];
+            currentDotacoes = Array.isArray(r.dotacoes) ? JSON.parse(JSON.stringify(r.dotacoes)) : [];
+            currentDocValidities = r.docValidities ? JSON.parse(JSON.stringify(r.docValidities)) : {};
+            if (asCopy) {
+                currentEditingId = null;
+                loadedUpdatedAt = 0;
+                currentData['protocolo_numero'] = '';
+                currentData['protocolo_obs'] = '';
+                document.getElementById('doc-title').value = `${r.title || getCfg().title} (cópia)`;
+            } else {
+                currentEditingId = r.id;
+                loadedUpdatedAt = r.updatedAt || 0;
+                document.getElementById('doc-title').value = r.title || getCfg().title;
             }
+            hideRemoteBanner();
+            renderForm();
+            renderHistory();
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
 
-            const recordId = currentEditingId || Date.now().toString();
-            const record = {
-                id: recordId,
-                createdAt: createdAt,
-                title: title,
-                checklistKey: currentChecklistKey,
-                date: new Date().toLocaleString('pt-BR'),
-                status: existingStatus,
-                data: formData,
-                quotes: JSON.parse(JSON.stringify(currentQuotes)),
-                dotacoes: JSON.parse(JSON.stringify(currentDotacoes)),
-                docValidities: JSON.parse(JSON.stringify(currentDocValidities))
-            };
+        function openRecord(record) {
+            loadRecordIntoForm(record);
+        }
 
-            await window.cloudSaveRecord(record);
-            currentEditingId = recordId;
+        function duplicateRecord(record) {
+            if (currentEditingId && !confirm('Abrir uma cópia deste processo? O formulário atual será substituído (salve antes, se necessário).')) return;
+            loadRecordIntoForm(record, { asCopy: true });
+            alert('Cópia carregada como NOVO processo.\n\nO nº de protocolo foi apagado. Confira os dados e clique em "Salvar Registro".');
+            document.getElementById('doc-protocolo').focus();
+        }
+
+        function clearForm() {
+            currentEditingId = null;
+            loadedUpdatedAt = 0;
+            currentData = {};
+            currentQuotes = [];
+            currentDotacoes = [];
+            currentDocValidities = {};
+            setActiveChecklistButton(currentChecklistKey);
+            document.getElementById('doc-title').value = getCfg().title;
+            hideRemoteBanner();
+            renderForm();
+            renderHistory();
+        }
+
+        function stripUndefined(obj) {
+            return JSON.parse(JSON.stringify(obj));
         }
 
         async function saveData() {
+            const titleEl = document.getElementById('doc-title');
+            const title = titleEl.value.trim();
+            if (!title) {
+                alert('Informe o título do checklist antes de salvar.');
+                titleEl.focus();
+                return;
+            }
+
+            const history = window.cloudHistory || [];
+            const existingRecord = currentEditingId ? history.find(h => h.id === currentEditingId) : null;
+            if (existingRecord && (existingRecord.updatedAt || 0) > loadedUpdatedAt) {
+                const ok = confirm(`⚠️ Outro usuário salvou alterações neste processo (${existingRecord.date || 'data não informada'}) depois que você o abriu.\n\nSe continuar, as alterações dele serão SUBSTITUÍDAS pelas suas.\n\nDeseja salvar mesmo assim?`);
+                if (!ok) return;
+            }
+
             const saveBtn = document.querySelector('.btn-save');
             try {
                 if (saveBtn) {
                     saveBtn.disabled = true;
                     saveBtn.textContent = 'Salvando...';
                 }
-                await saveDataSilently();
+                const formData = collectFormData();
+                const now = Date.now();
+                const recordId = currentEditingId || `${now}${Math.random().toString(36).slice(2, 6)}`;
+                const record = stripUndefined({
+                    id: recordId,
+                    schemaVersion: SCHEMA_VERSION,
+                    createdAt: (existingRecord && existingRecord.createdAt) || now,
+                    updatedAt: now,
+                    title: title,
+                    checklistKey: currentChecklistKey,
+                    date: new Date(now).toLocaleString('pt-BR'),
+                    status: (existingRecord && existingRecord.status) || 'Em andamento',
+                    deleted: false,
+                    data: formData,
+                    quotes: currentQuotes,
+                    dotacoes: currentDotacoes,
+                    docValidities: currentDocValidities
+                });
+
+                await window.cloudSaveRecord(record);
+                currentEditingId = recordId;
+                loadedUpdatedAt = now;
+                currentData = formData;
+                hideRemoteBanner();
+                renderHistory();
                 alert('Questionário salvo com sucesso!');
             } catch (e) {
                 console.error(e);
-                alert('Erro ao salvar na nuvem: ' + e.message);
+                alert('Erro ao salvar na nuvem: ' + (e && e.message ? e.message : e));
             } finally {
                 if (saveBtn) {
                     saveBtn.disabled = false;
@@ -2260,84 +2340,143 @@
             }
         }
 
+        // =====================================================================
+        // ALTERAÇÕES FEITAS POR OUTROS USUÁRIOS
+        // =====================================================================
+        function showRemoteBanner(message, offerReload) {
+            const banner = document.getElementById('remote-banner');
+            banner.innerHTML = `<span>🔔 ${escapeHTML(message)}</span>`;
+            if (offerReload) {
+                const reloadBtn = document.createElement('button');
+                reloadBtn.type = 'button';
+                reloadBtn.className = 'banner-btn-primary';
+                reloadBtn.textContent = 'Carregar versão atualizada';
+                reloadBtn.onclick = () => {
+                    const latest = (window.cloudHistory || []).find(h => h.id === currentEditingId);
+                    if (latest && confirm('Carregar a versão salva por outro usuário? As alterações que você ainda não salvou serão descartadas.')) {
+                        loadRecordIntoForm(latest);
+                    }
+                };
+                banner.appendChild(reloadBtn);
+            }
+            const closeBtn = document.createElement('button');
+            closeBtn.type = 'button';
+            closeBtn.className = 'banner-btn';
+            closeBtn.textContent = 'Fechar aviso';
+            closeBtn.onclick = hideRemoteBanner;
+            banner.appendChild(closeBtn);
+            banner.classList.remove('hidden');
+        }
+
+        function hideRemoteBanner() {
+            const banner = document.getElementById('remote-banner');
+            if (banner) {
+                banner.classList.add('hidden');
+                banner.innerHTML = '';
+            }
+        }
+
+        // Chamado pelo módulo do Firebase quando um processo é alterado/excluído por outra pessoa
+        window.handleRemoteChange = function(type, rec) {
+            if (!currentEditingId || !rec || rec.id !== currentEditingId) return;
+            if (type === 'removed') {
+                showRemoteBanner('Este processo foi excluído definitivamente por outro usuário. Se você salvar, ele será recriado com o conteúdo da tela.', false);
+                return;
+            }
+            if (rec.deleted) {
+                showRemoteBanner('Este processo foi movido para a Lixeira por outro usuário.', false);
+                return;
+            }
+            if ((rec.updatedAt || 0) > loadedUpdatedAt) {
+                showRemoteBanner(`Outro usuário salvou alterações neste processo em ${rec.date || 'data não informada'}. Se você salvar agora, substituirá as alterações dele.`, true);
+            }
+        };
+
+        // =====================================================================
+        // HISTÓRICO / LIXEIRA
+        // =====================================================================
         function renderHistory() {
             const list = document.getElementById('history-list');
             list.innerHTML = '';
             const history = window.cloudHistory || [];
             const searchTerm = (document.getElementById('history-search')?.value || '').toLowerCase().trim();
+            const isTrash = currentStatusFilter === 'Lixeira';
 
-            const filteredHistory = history.filter(record => {
-                const recordStatus = record.status || 'Em andamento';
-                if (currentStatusFilter !== 'Todos' && recordStatus !== currentStatusFilter) {
-                    return false;
+            const filteredHistory = history.map(migrateRecord).filter(record => {
+                if (isTrash) {
+                    if (!record.deleted) return false;
+                } else {
+                    if (record.deleted) return false;
+                    const recordStatus = record.status || 'Em andamento';
+                    if (currentStatusFilter !== 'Todos' && recordStatus !== currentStatusFilter) return false;
                 }
-
                 if (!searchTerm) return true;
-                const titleMatch = (record.title || '').toLowerCase().includes(searchTerm);
-                const protoMatch = record.data && record.data['protocolo_numero'] && record.data['protocolo_numero'].toLowerCase().includes(searchTerm);
-                const secMatch = record.data && record.data['secretaria'] && record.data['secretaria'].toLowerCase().includes(searchTerm);
-                return titleMatch || protoMatch || secMatch;
+                const d = record.data || {};
+                return [record.title, d.protocolo_numero, d.secretaria, d.empresa_nome, d.empresa_cnpj]
+                    .some(v => String(v || '').toLowerCase().includes(searchTerm));
             });
 
             if (!filteredHistory.length) {
-                list.innerHTML = '<li style="color:var(--muted);font-size:0.85rem;text-align:center;padding:16px">Nenhum processo encontrado para o filtro selecionado.</li>';
+                list.innerHTML = `<li style="color:var(--muted);font-size:0.85rem;text-align:center;padding:16px">${isTrash ? 'A lixeira está vazia.' : 'Nenhum processo encontrado para o filtro selecionado.'}</li>`;
                 return;
             }
 
             filteredHistory.forEach(record => {
+                const d = record.data || {};
                 const li = document.createElement('li');
-                li.className = 'history-item';
+                li.className = 'history-item' + (record.id === currentEditingId ? ' history-item-open' : '');
 
                 const titleRow = document.createElement('div');
-                titleRow.style.display = 'flex';
-                titleRow.style.justifyContent = 'space-between';
-                titleRow.style.alignItems = 'flex-start';
-                titleRow.style.gap = '8px';
+                titleRow.style.cssText = 'display:flex;justify-content:space-between;align-items:flex-start;gap:8px';
 
                 const title = document.createElement('strong');
-                const secSigla = record.data && record.data['secretaria'] ? `<span class="sec-tag">${escapeHTML(record.data['secretaria'])}</span>` : '';
-                const protoNum = record.data && record.data['protocolo_numero'] ? `[Prot: ${escapeHTML(record.data['protocolo_numero'])}] ` : '';
+                const secSigla = d.secretaria ? `<span class="sec-tag">${escapeHTML(d.secretaria)}</span>` : '';
+                const protoNum = d.protocolo_numero ? `[Prot: ${escapeHTML(d.protocolo_numero)}] ` : '';
                 title.innerHTML = `${secSigla}${protoNum}${escapeHTML(record.title)}`;
-                title.style.flex = '1';
-                title.style.fontSize = '0.84rem';
-                title.style.lineHeight = '1.35';
+                title.style.cssText = 'flex:1;font-size:0.84rem;line-height:1.35';
+                titleRow.appendChild(title);
 
                 const currentStatus = record.status || 'Em andamento';
-                const dropdownContainer = document.createElement('div');
-                dropdownContainer.className = 'dropdown-container';
-
-                const dotBtn = document.createElement('button');
-                dotBtn.className = 'dropdown-btn';
-                dotBtn.innerHTML = '⋮';
-                dotBtn.title = 'Alterar situação';
-                dotBtn.onclick = (e) => {
-                    e.stopPropagation();
-                    document.querySelectorAll('.dropdown-content').forEach(d => { if (d !== dropdownContent) d.classList.remove('show'); });
-                    dropdownContent.classList.toggle('show');
-                };
-
-                const dropdownContent = document.createElement('div');
-                dropdownContent.className = 'dropdown-content';
-
-                ['Em andamento', 'Finalizada', 'Fracassada', 'Suspensa', 'Cancelada'].forEach(st => {
-                    const optBtn = document.createElement('button');
-                    optBtn.textContent = st;
-                    if (st === currentStatus) optBtn.style.fontWeight = '800';
-                    optBtn.onclick = (e) => {
+                if (!isTrash) {
+                    const dropdownContainer = document.createElement('div');
+                    dropdownContainer.className = 'dropdown-container';
+                    const dropdownContent = document.createElement('div');
+                    dropdownContent.className = 'dropdown-content';
+                    const dotBtn = document.createElement('button');
+                    dotBtn.className = 'dropdown-btn';
+                    dotBtn.innerHTML = '⋮';
+                    dotBtn.title = 'Alterar situação';
+                    dotBtn.onclick = (e) => {
                         e.stopPropagation();
-                        updateRecordStatus(record.id, st);
+                        document.querySelectorAll('.dropdown-content').forEach(dd => { if (dd !== dropdownContent) dd.classList.remove('show'); });
+                        dropdownContent.classList.toggle('show');
                     };
-                    dropdownContent.appendChild(optBtn);
-                });
-
-                dropdownContainer.appendChild(dotBtn);
-                dropdownContainer.appendChild(dropdownContent);
-                titleRow.appendChild(title);
-                titleRow.appendChild(dropdownContainer);
+                    ['Em andamento', 'Finalizada', 'Fracassada', 'Suspensa', 'Cancelada'].forEach(st => {
+                        const optBtn = document.createElement('button');
+                        optBtn.textContent = st;
+                        if (st === currentStatus) optBtn.style.fontWeight = '800';
+                        optBtn.onclick = (e) => {
+                            e.stopPropagation();
+                            updateRecordStatus(record.id, st);
+                        };
+                        dropdownContent.appendChild(optBtn);
+                    });
+                    dropdownContainer.appendChild(dotBtn);
+                    dropdownContainer.appendChild(dropdownContent);
+                    titleRow.appendChild(dropdownContainer);
+                }
 
                 const badge = document.createElement('span');
-                badge.className = `status-badge status-${slugify(currentStatus)}`;
-                badge.textContent = currentStatus;
+                badge.className = isTrash ? 'status-badge status-excluido' : `status-badge status-${slugify(currentStatus)}`;
+                badge.textContent = isTrash ? 'Na lixeira' : currentStatus;
+
+                const s = computeSummary(record.checklistKey, d, record.docValidities || {});
+                const pend = s.naoTem + s.vencido + s.vazio;
+                const pendTag = document.createElement('span');
+                pendTag.className = pend || s.alerta ? 'history-pend' : 'history-pend history-ok';
+                pendTag.textContent = pend
+                    ? `${pend} pendência(s)${s.vencido ? ` • ${s.vencido} vencido(s)` : ''}`
+                    : (s.alerta ? `${s.alerta} vence(m) em breve` : '✔ Completo');
 
                 const date = document.createElement('div');
                 date.className = 'history-date';
@@ -2347,32 +2486,32 @@
                 const extraParts = [];
                 if (quotesCount) extraParts.push(`${quotesCount} cotação(ões)`);
                 if (dotacoesCount) extraParts.push(`${dotacoesCount} dotação(ões)`);
-                date.textContent = `Salvo em: ${record.date}${extraParts.length ? ` • ${extraParts.join(' • ')}` : ''}`;
+                date.textContent = `Salvo em: ${record.date || '-'}${extraParts.length ? ` • ${extraParts.join(' • ')}` : ''}`;
 
                 const actions = document.createElement('div');
                 actions.className = 'history-actions';
+                const addBtn = (cls, text, fn) => {
+                    const b = document.createElement('button');
+                    b.className = `history-btn ${cls}`;
+                    b.textContent = text;
+                    b.onclick = fn;
+                    actions.appendChild(b);
+                };
 
-                const openBtn = document.createElement('button');
-                openBtn.className = 'history-btn btn-open';
-                openBtn.textContent = 'Abrir';
-                openBtn.onclick = () => openRecord(record);
-
-                const deleteBtn = document.createElement('button');
-                deleteBtn.className = 'history-btn btn-delete';
-                deleteBtn.textContent = 'Excluir';
-                deleteBtn.onclick = () => deleteRecord(record.id);
-
-                const pdfBtn = document.createElement('button');
-                pdfBtn.className = 'history-btn btn-pdf-small';
-                pdfBtn.textContent = '📄 PDF';
-                pdfBtn.onclick = () => exportRecordPDF(record);
-
-                actions.appendChild(openBtn);
-                actions.appendChild(pdfBtn);
-                actions.appendChild(deleteBtn);
+                if (isTrash) {
+                    addBtn('btn-restore', '↩ Restaurar', () => restoreRecord(record.id));
+                    addBtn('btn-pdf-small', '📄 PDF', () => exportRecordPDF(record));
+                    addBtn('btn-delete', 'Excluir definitivamente', () => purgeRecord(record.id));
+                } else {
+                    addBtn('btn-open', 'Abrir', () => openRecord(record));
+                    addBtn('btn-pdf-small', '📄 PDF', () => exportRecordPDF(record));
+                    addBtn('btn-dup', '⧉ Duplicar', () => duplicateRecord(record));
+                    addBtn('btn-delete', 'Excluir', () => deleteRecord(record.id));
+                }
 
                 li.appendChild(titleRow);
                 li.appendChild(badge);
+                li.appendChild(pendTag);
                 li.appendChild(date);
                 li.appendChild(actions);
                 list.appendChild(li);
@@ -2381,22 +2520,32 @@
 
         async function updateRecordStatus(id, newStatus) {
             try {
-                await window.cloudUpdateStatus(id, newStatus);
+                await window.cloudUpdateFields(id, { status: newStatus });
             } catch (e) {
                 alert('Erro ao atualizar status: ' + e.message);
             }
         }
 
-        function openRecord(record) {
-            currentEditingId = record.id;
-            currentChecklistKey = record.checklistKey || 'inex_pj';
-            document.getElementById('doc-title').value = record.title;
-            renderForm(record);
-            window.scrollTo({ top: 0, behavior: 'smooth' });
+        async function deleteRecord(id) {
+            if (!confirm('Mover este processo para a Lixeira?\n\nEle some da lista para todos os usuários, mas pode ser restaurado pelo filtro "Lixeira".')) return;
+            try {
+                await window.cloudUpdateFields(id, { deleted: true, deletedAt: Date.now() });
+                if (currentEditingId === id) clearForm();
+            } catch (e) {
+                alert('Erro ao excluir registro: ' + e.message);
+            }
         }
 
-        async function deleteRecord(id) {
-            if (!confirm('Deseja realmente excluir este registro para todos os usuários?')) return;
+        async function restoreRecord(id) {
+            try {
+                await window.cloudUpdateFields(id, { deleted: false });
+            } catch (e) {
+                alert('Erro ao restaurar registro: ' + e.message);
+            }
+        }
+
+        async function purgeRecord(id) {
+            if (!confirm('Excluir DEFINITIVAMENTE este processo para todos os usuários?\n\nEsta ação NÃO pode ser desfeita.')) return;
             try {
                 await window.cloudDeleteRecord(id);
                 if (currentEditingId === id) clearForm();
@@ -2405,44 +2554,38 @@
             }
         }
 
-        function clearForm() {
-            currentEditingId = null;
-            currentQuotes = [];
-            currentDotacoes = [];
-            currentDocValidities = {};
-            const cfg = checklistsConfig[currentChecklistKey];
-            document.getElementById('doc-title').value = cfg.title;
-            document.getElementById('doc-protocolo').value = '';
-            document.getElementById('doc-secretaria').value = '';
-            document.getElementById('doc-protocolo-obs').value = '';
-            document.getElementById('proto-obs-wrapper').classList.add('hidden');
-            document.getElementById('proto-obs-btn').classList.remove('active');
-            document.getElementById('proto-obs-btn').textContent = '📝 Observação';
-            restoreAuthSection({});
-            renderForm();
-        }
-
         function slugify(text) {
-            return text.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, '-');
+            return text.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/\s+/g, '-');
         }
 
-        function exportRecordPDF(record) {
-            const formData = record.data || record;
+        // =====================================================================
+        // PDF DO PROCESSO
+        // =====================================================================
+        function exportRecordPDF(rawRecord) {
+            const record = migrateRecord(rawRecord);
+            const formData = record.data || {};
             const docVals = record.docValidities || {};
-            const cfg = checklistsConfig[record.checklistKey || 'inex_pj'];
+            const key = checklistsConfig[record.checklistKey] ? record.checklistKey : 'inex_pj';
+            const cfg = checklistsConfig[key];
+            const fundamento = cfg.hasFundamento ? (formData['fundamento'] || '') : '';
+            const fundLabel = cfg.hasFundamento ? (FUNDAMENTOS.find(f => f.v === fundamento) || FUNDAMENTOS[0]).l : '';
             const protocoloNum = formData['protocolo_numero'] ? `Nº de Protocolo: ${escapeHTML(formData['protocolo_numero'])}` : '';
             const secretariaSigla = formData['secretaria'] ? `Secretaria Demandante: ${escapeHTML(formData['secretaria'])}` : '';
             const metaDetails = [protocoloNum, secretariaSigla].filter(Boolean).join(' | ');
             const protoObs = (formData['protocolo_obs'] || '').trim();
             const authStatus = formData['autenticacao_vias'] || 'Não informado';
             const authObs = (formData['autenticacao_vias_observation'] || '').trim();
+            const summary = computeSummary(key, formData, docVals);
 
             let sectionsHTML = '';
-            cfg.sections.forEach((section, secIndex) => {
+            cfg.sections.forEach(section => {
+                const items = section.items.filter(item => isItemVisible(item, fundamento));
+                if (!items.length) return;
+
                 let companyHTML = '';
                 if (section.hasCompanyFields) {
-                    const empNome = (formData[`sec_${secIndex}_empresa_nome`] || '').trim();
-                    const empCnpj = (formData[`sec_${secIndex}_empresa_cnpj`] || '').trim();
+                    const empNome = (formData['empresa_nome'] || '').trim();
+                    const empCnpj = (formData['empresa_cnpj'] || '').trim();
                     if (empNome || empCnpj) {
                         companyHTML = `<div style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:4px;padding:6px 8px;margin-bottom:6px;font-size:10px;">
                             ${empNome ? `<strong>Nome da Empresa:</strong> ${escapeHTML(empNome)}` : ''}
@@ -2453,37 +2596,34 @@
                 }
 
                 let rows = '';
-                section.items.forEach((item, itemIndex) => {
-                    const inputId = `sec_${secIndex}_item_${itemIndex}`;
-                    const value = formData[inputId] || 'Não preenchido';
-                    const obs = (formData[`${inputId}_observation`] || '').trim();
+                items.forEach(item => {
+                    const k = itemKey(item);
+                    const value = effectiveValue(item, formData, docVals) || 'Não preenchido';
+                    const obs = (formData[`${k}_observation`] || '').trim();
                     let details = `<strong>${escapeHTML(value)}</strong>`;
 
-                    if (formData[`${inputId}_date`]) {
-                        details += `<br><span style="font-size:9px;color:#475569;">Validade: ${escapeHTML(formData[`${inputId}_date`])}</span>`;
+                    if (formData[`${k}_date`] && itemShowsDate(item, section.allowDate !== false)) {
+                        details += `<br><span style="font-size:9px;color:#475569;">Válida até: ${escapeHTML(formData[`${k}_date`])}</span>`;
                     }
-
-                    if (docVals[inputId] && docVals[inputId].endDate) {
-                        const dv = docVals[inputId];
-                        const ev = evaluatePeriodStatus(dv.startDate, dv.endDate);
-                        const aditivoStr = dv.aditivoYears === 2 ? ' (Aditivada 2 anos)' : '';
-                        details += `<br><span style="font-size:9px;color:#0f172a;">Início: ${escapeHTML(dv.startDate)} | Até: ${escapeHTML(dv.endDate)}${aditivoStr} (${escapeHTML(ev.label)})</span>`;
+                    if (item.validityRule) {
+                        const v = getValidityEnd(k, item.validityRule, docVals);
+                        if (v) {
+                            const ev = evaluatePeriodStatus(v.startDate, v.endDate);
+                            const aditivoStr = v.aditivoYears === 2 && !v.customEndDate ? ' (Aditivada 2 anos)' : '';
+                            const capStr = v.capped ? ' (limitada à vigência da ata)' : '';
+                            details += `<br><span style="font-size:9px;color:#0f172a;">Início: ${escapeHTML(v.startDate)} | Até: ${escapeHTML(v.endDate)}${aditivoStr}${capStr} (${escapeHTML(ev.label)})</span>`;
+                        }
                     }
-
-                    if (obs) {
-                        details += `<br><span style="font-size:9px;color:#0f172a;"><strong>Obs:</strong> ${escapeHTML(obs)}</span>`;
-                    }
-                    rows += `<tr><td class="col-doc">${escapeHTML(item.text)}</td><td class="col-sit">${details}</td></tr>`;
+                    if (obs) details += `<br><span style="font-size:9px;color:#0f172a;"><strong>Obs:</strong> ${escapeHTML(obs)}</span>`;
+                    const rowClass = value === 'Não tem' || value === 'Vencido' ? ' class="row-bad"' : (value === 'Não preenchido' ? ' class="row-empty"' : '');
+                    rows += `<tr${rowClass}><td class="col-doc">${escapeHTML(item.text)}</td><td class="col-sit">${details}</td></tr>`;
                 });
 
                 sectionsHTML += `
                     <h2>${escapeHTML(section.section)}</h2>
                     ${companyHTML}
                     <table>
-                        <colgroup>
-                            <col style="width: 72%;">
-                            <col style="width: 28%;">
-                        </colgroup>
+                        <colgroup><col style="width: 72%;"><col style="width: 28%;"></colgroup>
                         <thead><tr><th class="col-doc">Documento / Item</th><th class="col-sit">Situação</th></tr></thead>
                         <tbody>${rows}</tbody>
                     </table>
@@ -2493,32 +2633,20 @@
             if (Array.isArray(record.dotacoes) && record.dotacoes.length > 0) {
                 const totalDotacoes = record.dotacoes.reduce((acc, d) => acc + (Number(d.valor) || 0), 0);
                 const yearEntries = getDotacoesBreakdownByYear(record.dotacoes);
-                const dotacaoRows = record.dotacoes.map(d => {
-                    const anoLabel = d.ano ? `Ano ${escapeHTML(d.ano)} — ` : '';
-                    return `
-                        <tr>
-                            <td class="col-doc">${anoLabel}<strong>Dotação: ${escapeHTML(d.numero)}</strong></td>
-                            <td class="col-sit">${escapeHTML(formatCurrencyBRL(d.valor))}</td>
-                        </tr>
-                    `;
-                }).join('');
-
-                const yearSubtotalRows = yearEntries.length > 0
-                    ? yearEntries.map(([year, sum]) => `
-                        <tr style="background:#f8fafc;">
-                            <td class="col-doc">Subtotal Exercício ${escapeHTML(year)}</td>
-                            <td class="col-sit"><strong>${escapeHTML(formatCurrencyBRL(sum))}</strong></td>
-                        </tr>
-                    `).join('')
-                    : '';
-
+                const dotacaoRows = record.dotacoes.map(d => `
+                    <tr>
+                        <td class="col-doc">${d.ano ? `Ano ${escapeHTML(d.ano)} — ` : ''}<strong>Dotação: ${escapeHTML(d.numero)}</strong></td>
+                        <td class="col-sit">${escapeHTML(formatCurrencyBRL(d.valor))}</td>
+                    </tr>`).join('');
+                const yearSubtotalRows = yearEntries.map(([year, sum]) => `
+                    <tr style="background:#f8fafc;">
+                        <td class="col-doc">Subtotal Exercício ${escapeHTML(year)}</td>
+                        <td class="col-sit"><strong>${escapeHTML(formatCurrencyBRL(sum))}</strong></td>
+                    </tr>`).join('');
                 sectionsHTML += `
                     <h2>Dotações Orçamentárias</h2>
                     <table>
-                        <colgroup>
-                            <col style="width: 72%;">
-                            <col style="width: 28%;">
-                        </colgroup>
+                        <colgroup><col style="width: 72%;"><col style="width: 28%;"></colgroup>
                         <thead><tr><th class="col-doc">Exercício / Número da Dotação</th><th class="col-sit">Valor Atribuído</th></tr></thead>
                         <tbody>
                             ${dotacaoRows}
@@ -2540,19 +2668,34 @@
                         <td class="col-sit"><strong>${escapeHTML(ev.label)}</strong><br><span style="font-size:9px;">${escapeHTML(ev.detail)}</span></td>
                     </tr>`;
                 }).join('');
-
                 sectionsHTML += `
                     <h2>Relatório de Cotações Adicionadas</h2>
                     <table>
-                        <colgroup>
-                            <col style="width: 72%;">
-                            <col style="width: 28%;">
-                        </colgroup>
+                        <colgroup><col style="width: 72%;"><col style="width: 28%;"></colgroup>
                         <thead><tr><th class="col-doc">Cotação / Período</th><th class="col-sit">Validade</th></tr></thead>
                         <tbody>${quoteRows}</tbody>
                     </table>
                 `;
             }
+
+            const pendRows = summary.pendentes.map(p => `
+                <tr><td class="col-doc">${escapeHTML(p.text)}<br><span style="font-size:9px;color:#64748b;">${escapeHTML(p.section)}</span></td>
+                <td class="col-sit"><strong>${escapeHTML(p.situacao)}</strong></td></tr>`).join('');
+            const summaryHTML = `
+                <div class="summary">
+                    <div class="box ok"><strong>${summary.tem}</strong>Tem</div>
+                    <div class="box bad"><strong>${summary.naoTem}</strong>Não tem</div>
+                    <div class="box bad"><strong>${summary.vencido}</strong>Vencido</div>
+                    <div class="box"><strong>${summary.vazio}</strong>Sem resposta</div>
+                    <div class="box warn"><strong>${summary.alerta}</strong>Vence em ≤ 3 dias úteis</div>
+                </div>
+                ${summary.pendentes.length ? `
+                    <h2 class="pend">Pendências (${summary.pendentes.length})</h2>
+                    <table>
+                        <colgroup><col style="width: 72%;"><col style="width: 28%;"></colgroup>
+                        <tbody>${pendRows}</tbody>
+                    </table>` : '<div class="all-ok">✔ Nenhuma pendência: todos os itens estão marcados como "Tem".</div>'}
+            `;
 
             const printWindow = window.open('', '_blank');
             if (!printWindow) {
@@ -2570,16 +2713,24 @@
                         @page { size: A4; margin: 12mm; }
                         * { box-sizing: border-box; }
                         body { font-family: Arial, sans-serif; color: #1e293b; font-size: 11px; margin: 0; }
-                        .header { border-bottom: 3px solid #0571ee; padding-bottom: 10px; margin-bottom: 15px; }
+                        .header { border-bottom: 3px solid #0571ee; padding-bottom: 10px; margin-bottom: 12px; }
                         h1 { margin: 0 0 5px; font-size: 17px; color: #075da9; }
                         .meta { color: #64748b; font-size: 10px; }
                         h2 { font-size: 12px; color: white; background: #0571ee; padding: 6px 8px; border-radius: 4px; margin: 15px 0 6px; page-break-after: avoid; }
+                        h2.pend { background: #b45309; }
                         table { width: 100%; table-layout: fixed; border-collapse: collapse; margin-bottom: 10px; }
                         th, td { border: 1px solid #cbd5e1; padding: 6px 8px; text-align: left; vertical-align: middle; word-wrap: break-word; overflow-wrap: break-word; }
                         th { background: #f1f5f9; font-weight: bold; }
                         tr { page-break-inside: avoid; }
+                        tr.row-bad td { background: #fef2f2; }
+                        tr.row-empty td { background: #f8fafc; }
                         .col-doc { width: 72%; }
                         .col-sit { width: 28%; }
+                        .summary { display: flex; gap: 8px; margin: 4px 0 6px; }
+                        .summary .box { flex: 1; border: 1px solid #cbd5e1; border-radius: 6px; padding: 6px; text-align: center; background: #f8fafc; font-size: 10px; }
+                        .summary .box strong { display: block; font-size: 15px; }
+                        .summary .ok strong { color: #15803d; } .summary .bad strong { color: #b91c1c; } .summary .warn strong { color: #b45309; }
+                        .all-ok { border: 1px solid #86efac; background: #f0fdf4; color: #14532d; padding: 8px 10px; border-radius: 4px; font-weight: bold; margin-bottom: 6px; }
                         .auth-box { margin-top: 15px; border: 1px solid #cbd5e1; background: #f8fafc; padding: 8px 10px; border-radius: 4px; font-size: 10px; }
                         .footer { margin-top: 20px; font-size: 9px; color: #64748b; border-top: 1px solid #cbd5e1; padding-top: 6px; }
                     </style>
@@ -2588,17 +2739,19 @@
                     <div class="header">
                         <h1>Prefeitura de Rondonópolis — SEMAGI</h1>
                         <h1>${escapeHTML(record.title)}</h1>
-                        <div class="meta">Salvo em: ${escapeHTML(record.date)} | Situação: ${escapeHTML(record.status || 'Em andamento')}</div>
+                        <div class="meta">Salvo em: ${escapeHTML(record.date || '-')} | Situação: ${escapeHTML(record.status || 'Em andamento')} | Emitido em: ${new Date().toLocaleString('pt-BR')}</div>
                         ${metaDetails ? `<div class="meta" style="margin-top:4px;font-weight:bold;color:#075da9;">${metaDetails}</div>` : ''}
-                        ${protoObs ? `<div class="meta" style="margin-top:4px;color:#1e293b;"><strong>Observação do Protocolo:</strong> ${escapeHTML(protoObs)}</div>` : ''}
+                        ${fundLabel ? `<div class="meta" style="margin-top:4px;color:#1e293b;"><strong>Fundamento:</strong> ${escapeHTML(fundLabel)}</div>` : ''}
+                        ${protoObs ? `<div class="meta" style="margin-top:4px;color:#1e293b;white-space:pre-line;"><strong>Observação do Protocolo:</strong> ${escapeHTML(protoObs)}</div>` : ''}
                     </div>
+                    ${summaryHTML}
                     ${sectionsHTML}
                     <div class="auth-box">
                         <strong>Obs: Autenticar todas as vias (nome completo e matrícula ou assinatura e carimbo de identificação).</strong><br>
                         Situação da Autenticação: <strong>${escapeHTML(authStatus)}</strong>
                         ${authObs ? `<br><strong>Observação:</strong> ${escapeHTML(authObs)}` : ''}
                     </div>
-                    <div class="footer">Gerenciado pelo Sistema de Controle de Licitações e Contratos.</div>
+                    <div class="footer">Gerenciado pelo Sistema de Controle de Licitações e Contratos. A situação "Tem"/"Vencido" dos itens com data é recalculada na data de emissão deste relatório.</div>
                     <script>window.onload = function() { setTimeout(() => window.print(), 250); };<\/script>
                 </body>
                 </html>
@@ -2614,23 +2767,20 @@
             if (!event.target.matches('.dropdown-btn')) {
                 document.querySelectorAll('.dropdown-content').forEach(d => d.classList.remove('show'));
             }
-            if (event.target === document.getElementById('dotacao-modal')) {
-                closeDotacaoModal();
-            }
-            if (event.target === document.getElementById('add-quote-modal')) {
-                closeAddQuoteModal();
-            }
-            if (event.target === document.getElementById('report-quotes-modal')) {
-                closeQuotesReportModal();
-            }
-            if (event.target === document.getElementById('doc-validity-modal')) {
-                closeDocValidityModal();
-            }
-        }
+            if (event.target === document.getElementById('dotacao-modal')) closeDotacaoModal();
+            if (event.target === document.getElementById('add-quote-modal')) closeAddQuoteModal();
+            if (event.target === document.getElementById('report-quotes-modal')) closeQuotesReportModal();
+            if (event.target === document.getElementById('doc-validity-modal')) closeDocValidityModal();
+        };
+
+        // Contador de pendências: atualiza enquanto o usuário preenche
+        document.getElementById('form-content').addEventListener('input', () => updatePendingSummary());
+        window.renderHistory = renderHistory;
 
         setupAuthRadios();
-        renderForm();
+        clearForm();
         renderHistory();
+
     </script>
 </body>
 </html>
