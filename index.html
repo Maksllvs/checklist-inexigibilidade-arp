@@ -543,6 +543,7 @@
         .module-btn.active{background:linear-gradient(135deg,var(--primary),var(--secondary));color:#fff;border-color:transparent;box-shadow:0 6px 16px rgba(5,113,238,.25)}
         .module-btn.active small{color:rgba(255,255,255,.85)}
         #mod-processos .modalidade-selector{margin-top:0}
+        .module-version{flex-basis:100%;text-align:right;font-size:.68rem;font-weight:700;color:var(--muted);margin:-4px 4px 0}
     </style>
 </head>
 <body>
@@ -562,6 +563,7 @@
         <button type="button" class="module-btn" data-module="dispensas" onclick="setModule('dispensas')">📄 Dispensas<small>Art. 75, I e II</small></button>
         <button type="button" class="module-btn" data-module="inexigibilidades" onclick="setModule('inexigibilidades')">⚖️ Inexigibilidades<small>PJ, PF e Locação de Imóvel</small></button>
         <button type="button" class="module-btn" data-module="adesoes" onclick="setModule('adesoes')">🤝 Adesões e Participações<small>Adesão a ARP e Participação (IRP)</small></button>
+        <span class="module-version" title="Se esta data não aparecer, o navegador está mostrando uma versão antiga da página (Ctrl+F5)">Versão 17/12/2026</span>
     </nav>
 
     <div id="mod-dispensas">
@@ -5919,8 +5921,7 @@ Registros com o mesmo identificador serão SUBSTITUÍDOS pela versão do arquivo
         ];
         const LOC_IMOVEL = ['matricula', 'bci', 'laudo_avaliacao'];
         const LOC_PESQUISA = [
-            { id: 'orcamento', text: "Pesquisa de valores de locação de imóveis semelhantes na região (quando houver);" },
-            { id: 'orc_solicitacao', text: "Comprovação de consulta a imobiliárias/proprietários via e-mail ou ofício (quando houver);" }
+            { id: 'orc_solicitacao', text: "Comprovação de consulta a imobiliárias/proprietários via e-mail ou ofício (quando houver);", hasQuoteAction: true }
         ];
         const LOC_FLUXO = { id: 'fluxo', text: "Fluxo da modalidade (verificar se o item tem cadastro, fazer a lista no sistema informando itens e quantidades e informar a dotação)." };
 
